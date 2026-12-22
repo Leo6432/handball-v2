@@ -4,6 +4,7 @@
  *   root (where he is) -> locomotion (legs, posture) -> ball in the hands -> action (time warp, layers) -> inertial transition
  *   -> lean, breath -> skeleton in the world -> feet on the floor -> gaze -> hands -> fingers -> matrices
  */
+import { loadBinary } from '../../shared/binary';
 import type * as THREE from 'three';
 import { Act, isDown } from '../../shared/actions';
 import { createPlayerFrame } from '../../shared/frame';
@@ -469,9 +470,9 @@ export async function loadAnimations(base = 'assets/anim/'): Promise<AnimatorFac
   const backup = syntheticLibrary();
   try {
     const url = (name: string) => new URL(base + name, document.baseURI).href;
-    const [index, bin] = await Promise.all([fetch(url('clips.json')), fetch(url('clips.bin'))]);
-    if (!index.ok || !bin.ok) throw new Error(`clips: HTTP ${index.status} / ${bin.status}`);
-    const lib = parseLibrary((await index.json()) as ClipIndex, await bin.arrayBuffer());
+    const [index, bin] = await Promise.all([fetch(url('clips.json')), loadBinary(url('clips.bin'))]);
+    if (!index.ok) throw new Error(`clips: HTTP ${index.status}`);
+    const lib = parseLibrary((await index.json()) as ClipIndex, bin);
     lib.setBackup(backup);
     return animatorsFrom(lib);
   } catch (e) {

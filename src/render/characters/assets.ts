@@ -2,6 +2,7 @@
  * Files of public/assets/characters, written by tools/characters/pack.py: meshes with their morphs in one binary file, maps in WebP.
  * Grey planes are stored two by two in one picture and become one RGBA texture here (no loss of colour resolution, no premultiplied alpha).
  */
+import { loadBinary } from '../../shared/binary';
 import * as THREE from 'three';
 
 /** [offset in bytes, number of values] */
@@ -171,7 +172,7 @@ export async function loadAssets(scale: number, onProgress: (ratio: number) => v
   let done = 0;
   const total = 10;
   const step = <T>(p: Promise<T>): Promise<T> => p.then((v) => { onProgress(++done / total); return v; });
-  const file = get('characters.bin').then((r) => r.arrayBuffer());
+  const file = loadBinary(new URL('assets/characters/characters.bin', document.baseURI).href);
   const hair = planes('hair', Math.min(1, scale * 1.5), 2).catch(() => null);
   const [buffer, light, dark, masks, relief, brows, clothS, clothL, strands] = await Promise.all([
     step(file), step(colour('skin_light', scale)), step(colour('skin_dark', scale)), step(planes('skin_masks', scale)), step(planes('skin_relief', scale)), step(grey('brows')),
