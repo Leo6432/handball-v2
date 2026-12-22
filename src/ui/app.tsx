@@ -10,6 +10,7 @@ import { MenusContext, type Menus } from './context';
 import { loading, playing, withLoading } from './play';
 import { followBrowser, goingBack, route, type ScreenName } from './router';
 import { createStore } from './state';
+import { CompetitionsScreen } from './screens/competitions';
 import { Home } from './screens/home';
 import { LineupScreen } from './screens/lineup';
 import { LoadingScreen } from './screens/loading';
@@ -18,12 +19,13 @@ import { OnlineScreen } from './screens/online';
 import { PeopleScreen } from './screens/people';
 import { PlayerScreen } from './screens/player';
 import { PracticeScreen } from './screens/practice';
+import { SettingsScreen } from './screens/settings';
 import { SquadsScreen } from './screens/squads';
 import { TeamScreen } from './screens/team';
 
 const SCREENS: Partial<Record<ScreenName, ComponentType>> = {
   home: Home, match: () => <MatchScreen />, lineup: LineupScreen, people: PeopleScreen, online: OnlineScreen, practice: PracticeScreen,
-  squads: SquadsScreen, team: TeamScreen, player: PlayerScreen,
+  squads: SquadsScreen, team: TeamScreen, player: PlayerScreen, competitions: CompetitionsScreen, settings: SettingsScreen,
 };
 
 function App({ menus }: { menus: Menus }) {

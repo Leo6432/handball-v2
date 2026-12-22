@@ -8,6 +8,7 @@ import type { AttackPlay, Controller, DefenceSystem, PlayerInput } from '../shar
 import { bestPass, chooseAim, shotFor } from './ai/carrier';
 import { runToBall } from './ai/chase';
 import { passRisk } from './sense';
+import { seriesKeeper, seriesSlot } from './series';
 import { TUNING, first, holderOf, isKeeper, plays } from './world';
 import type { Athlete, PassRequest, Pilot, World } from './world';
 
@@ -43,6 +44,7 @@ export function updateHumans(w: World, inputs: readonly PlayerInput[]): void {
 /** The human moves his player while the ball is live, and when he has a throw to make. */
 export function humanDrives(w: World, a: Athlete): boolean {
   if (a.human < 0 || a.out) return false;
+  if (w.series && (w.series.done || isKeeper(a))) return seriesKeeper(w, a) && (w.live || w.phase === Phase.SevenMetre);
   if (w.live) return !isKeeper(a) || w.pilots[a.human].controller.manualKeeper === true;
   const r = w.restart;
   return r !== null && r.ready && r.taker === a.slot && w.time - r.readyAt < THROW_PATIENCE && w.phase !== Phase.Goal;
@@ -55,7 +57,10 @@ export function humanDrives(w: World, a: Athlete): boolean {
 function choose(w: World, p: Pilot, index: number, asks: boolean): void {
   const side = p.controller.side, start = first(side);
   let slot = p.slot;
-  if (p.controller.locked) slot = start + POS_INDEX[p.controller.locked];
+  if (w.series) {
+    const mates = w.pilots.filter((o) => o.controller.side === side);
+    slot = seriesSlot(w, side, mates.indexOf(p), mates.length);
+  } else if (p.controller.locked) slot = start + POS_INDEX[p.controller.locked];
   else {
     const h = holderOf(w), f = w.ball.flight, r = w.restart;
     const wanted = h && h.side === side ? h.slot : f && f.kind === 'pass' && f.side === side ? f.to : r && r.side === side ? r.taker : -1;
@@ -202,6 +207,7 @@ function choosePass(w: World, a: Athlete, input: PlayerInput, long: boolean, bou
 
 function withoutBall(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
   const i = a.intent, b = w.ball;
+  if (w.series) { guardGoal(w, a, p, input); return; }
   const h = holderOf(w), close = h !== null && h.side === other(a.side) && Math.hypot(h.x - a.x, h.z - a.z) < 2.4;
   i.stance = (input.btn & Btn.Feint) !== 0 ? Stance.DefenceHigh : Stance.Defence;
   i.face = i.sprint ? null : Math.atan2(b.z - a.z, b.x - a.x);
@@ -215,4 +221,16 @@ function withoutBall(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
     const T = TUNING.duel, dx = h.x - a.x, dz = h.z - a.z, l = Math.max(0.1, Math.hypot(dx, dz));
     if (l > T.reach * 0.7) { i.mx = (dx / l) * 0.7; i.mz = (dz / l) * 0.7; }
   }
+}
+
+/** Goalkeeper of a series: the stick chooses a corner, the button of the shot dives there; the best ones guess before the ball leaves. */
+function guardGoal(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
+  const i = a.intent, b = w.ball;
+  i.mx = 0;
+  i.mz = Math.abs(a.z) < GOAL.halfWidth - 0.4 || a.z * input.mz < 0 ? input.mz * 0.45 : 0;
+  i.sprint = false;
+  i.stance = Stance.Keeper;
+  i.face = Math.atan2(b.z - a.z, b.x - a.x);
+  p.aim = [input.aimSide * GOAL.halfWidth, lerp(0.1, GOAL.height - 0.1, (input.aimHigh + 1) / 2)];
+  if (pressed(p, input, Btn.Shoot)) i.act = { k: 'save', z: p.aim[0], y: p.aim[1] };
 }

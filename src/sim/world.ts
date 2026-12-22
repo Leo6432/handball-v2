@@ -7,6 +7,7 @@
  * Units: metres, seconds, radians, kilograms. Axes: src/shared/constants.ts. `time` is real time, `clock` is the match
  * clock (30 minutes a half whatever the real duration).
  */
+import type { Series } from './series';
 import type { Act } from '../shared/actions';
 import { DT } from '../shared/constants';
 import type { Rng } from '../shared/rng';
@@ -575,6 +576,8 @@ export interface World {
   counted: number;
   stats: MatchStats;
   result: MatchResult | null;
+  /** seven metre throws or practice in progress (series.ts), null during a match */
+  series: Series | null;
   frame: FrameState;
 }
 

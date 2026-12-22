@@ -38,7 +38,7 @@ export function updateStats(w: World): void {
 
 function count(w: World, e: MatchEvent): void {
   const s = w.stats, me = e.pid ? s.players[e.pid] : undefined, team = e.side === undefined ? undefined : s.teams[e.side];
-  if (!me || !team) return;
+  if (!me || !team || (w.series && w.config.mode === 'match')) return;
   switch (e.type) {
     case 'shot': {
       const zone = (e.data as ShotInfo).zone;
@@ -92,11 +92,12 @@ function note(p: PlayerStats): number {
 
 export function buildResult(w: World): MatchResult {
   const score: [number, number] = [w.teams[0].score, w.teams[1].score];
-  const winner = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -1;
+  const throws = w.series && w.config.mode === 'match' ? w.series.goals : null, last = throws ?? score;
+  const winner = last[0] > last[1] ? 0 : last[1] > last[0] ? 1 : -1;
   let mvp = '', best = -1;
   for (const p of Object.values(w.stats.players)) {
     const v = p.note + (p.side === winner ? 0.5 : 0) + p.goals * 0.01;
-    if (p.time > 0 && v > best) { best = v; mvp = p.pid; }
+    if ((p.time > 0 || p.shots + p.faced > 0) && v > best) { best = v; mvp = p.pid; }
   }
-  return { score, halfScore: w.halfScore, winner, stats: w.stats, mvp };
+  return { score, halfScore: w.halfScore, ...(throws ? { shootout: [throws[0], throws[1]] as [number, number] } : {}), winner, stats: w.stats, mvp };
 }

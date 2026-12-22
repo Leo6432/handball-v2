@@ -24,6 +24,8 @@ export class Commentary {
   private rank = 0;
   private score: [number, number] = [0, 0];
   private warned = false;
+  /** the seven metre throws after a match were announced */
+  private throws = false;
   private paused = false;
   private voice: SpeechSynthesisVoice | null = null;
 
@@ -95,7 +97,7 @@ export class Commentary {
         const phase = e.data as Phase, home: Context = { ...c, t: this.team(0), o: this.team(1), score: this.scoreText() };
         if (phase === Phase.Intro) this.tell('intro', 1, { ...home, neutral: !!this.cfg.info?.neutral, comp: this.cfg.info?.competition ? { text: this.cfg.info.competition } : undefined });
         else if (phase === Phase.HalfTime) this.tell('half', 4, home);
-        else if (phase === Phase.Shootout && this.rank < 5) this.tell('shootout', 5, home);
+        else if (phase === Phase.Shootout && this.cfg.mode === 'match' && !this.throws) { this.throws = true; this.tell('shootout', 5, home); }
         break;
       }
       case 'throwOff':

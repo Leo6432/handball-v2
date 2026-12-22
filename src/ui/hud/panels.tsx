@@ -131,6 +131,7 @@ function Half({ model }: { model: HudModel }) {
 export function outcome(result: MatchResult, names: readonly [string, string], period: number, sides: readonly Side[]): { title: string; detail: string } {
   const { winner, shootout, halfScore } = result;
   const title = winner === -1 ? 'Match nul' : sides.length === 1 ? (winner === sides[0] ? 'Victoire' : 'Défaite') : `Victoire${NB}: ${names[winner]}`;
+  if (period === 5 && !shootout) return { title, detail: `Jets de 7${NB}m` }; // seven metre throws only
   const how = shootout ? `Jets de 7${NB}m${NB}: ${shootout[0]}–${shootout[1]}` : period > 2 ? 'Après prolongation' : '';
   return { title, detail: [how, `${how ? 'mi' : 'Mi'}-temps${NB}: ${halfScore[0]}–${halfScore[1]}`].filter(Boolean).join(', ') };
 }

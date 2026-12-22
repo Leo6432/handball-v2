@@ -120,7 +120,7 @@ function createWorld(config: MatchConfig): World {
     referees: [createReferee(-1), createReferee(1)],
     pilots: [], plans: [createPlan(), createPlan()], events: [], counted: 0,
     stats: createStats(teams.map((t) => ({ side: t.side, pids: t.members.map((m) => m.pid) }))),
-    result: null, frame: createFrame(),
+    result: null, series: null, frame: createFrame(),
   };
   setPilots(w, config.controllers);
   setLevels(w);

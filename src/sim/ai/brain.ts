@@ -10,6 +10,7 @@ import { carry } from './carrier';
 import { chases, chooseChasers, runToBall } from './chase';
 import { assignMarks, defend } from './defence';
 import { updatePlan } from './plan';
+import { thinkSeries } from '../series';
 import { leave, thinkStoppage } from './restarts';
 import { stay } from './steer';
 import { carryForward, getBack, runForward } from './transition';
@@ -29,6 +30,7 @@ export function think(w: World): void {
 }
 
 function decide(w: World, a: Athlete): void {
+  if (w.series && thinkSeries(w, a)) return;
   if (a.out) { leave(w, a); return; }
   if (w.ball.flight?.to === a.slot) { a.mind.task = 'receive'; runToBall(w, a); return; }
   if (!w.live) { thinkStoppage(w, a); return; }

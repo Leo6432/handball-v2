@@ -18,6 +18,8 @@ export interface Stage {
 
 /** longest real time given to the session for one image: after a pause of the browser the match resumes calmly */
 const MAX_DT = 0.1;
+/** `?vitesse=8` in the address: the match runs faster, for the tests of a whole match */
+const FASTER = Math.max(1, Math.min(40, Math.round(Number(new URLSearchParams(location.search).get('vitesse')) || 1)));
 
 export async function runMatch(stage: Stage, req: PlayRequest, session: Session): Promise<MatchResult | null> {
   const { view, audio, input, settings } = stage;
@@ -86,9 +88,11 @@ export async function runMatch(stage: Stage, req: PlayRequest, session: Session)
         if (blocked !== wasBlocked) { audio.setPaused(blocked); wasBlocked = blocked; }
         session.paused = session.canPause && (blocked || hidden || view.cinematic);
         const inputs = input.poll(view, session.frame, session.localControllers);
-        session.update(dt, inputs);
         pending.length = 0;
-        for (const e of session.drainEvents()) pending.push(e);
+        for (let i = session.canPause ? FASTER : 1; i > 0; i--) {
+          session.update(dt, inputs);
+          for (const e of session.drainEvents()) pending.push(e);
+        }
         const viewDt = blocked ? 0 : dt;
         view.render(session.frame, pending, viewDt);
         if (!blocked) {

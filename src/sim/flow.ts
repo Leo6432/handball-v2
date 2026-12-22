@@ -15,6 +15,7 @@ import { endAct } from './actions';
 import { freeBall, takeBall } from './hands';
 import { stepLength } from './move';
 import { gesture } from './referees';
+import { startSeries, throwOver, updateSeries } from './series';
 import { refreshSkills } from './skills';
 import { buildResult } from './stats';
 import { TUNING, clockStep, emit, first, holderOf, isKeeper, plays } from './world';
@@ -42,13 +43,13 @@ export function updateFlow(w: World, dt: number): void {
   w.phaseT += dt;
   if (w.live) { w.attack.t += dt; w.attack.quiet += dt; }
   tickClock(w);
-  benches(w);
+  if (w.series && w.phase !== Phase.FullTime) updateSeries(w); else benches(w);
   switch (w.phase) {
     case Phase.Intro: if (w.phaseT > T.intro) kickOff(w); break;
     case Phase.HalfTime: if (w.phaseT > T.halfTime) nextPeriod(w); break;
     case Phase.Timeout: if (w.phaseT > T.timeout) endTimeout(w); break;
     case Phase.Play: watchAttack(w); break;
-    case Phase.FullTime: break;
+    case Phase.FullTime: case Phase.Shootout: break;
     default: takeTimeout(w); prepareRestart(w);
   }
 }
@@ -94,11 +95,16 @@ export function startMatch(w: World): void {
   }
   w.ball.state = 'dead';
   setPhase(w, Phase.Intro);
+  // practice begins at once
+  const { mode } = w.config, me = w.config.controllers[0]?.side ?? 0;
+  if (mode === 'trainingShoot') startSeries(w, 'shoot', me);
+  else if (mode === 'trainingKeeper') startSeries(w, 'keeper', other(me));
 }
 
 /** end of the presentation, also asked by Match.skipIntro */
 export function kickOff(w: World): void {
   if (w.phase !== Phase.Intro) return;
+  if (w.config.mode === 'shootout') { startSeries(w, 'shootout', w.firstThrow); return; }
   startPeriod(w, w.firstThrow);
 }
 
@@ -140,9 +146,10 @@ function endPeriod(w: World): void {
   emit(w, 'end', {});
 }
 
-/** Change of ends; the team that did not start the match throws first, then the teams take turns. */
+/** Change of ends; the team that did not start the match throws first, then the teams take turns. Level after extra time: seven metre throws. */
 function nextPeriod(w: World): void {
   const c = w.clock;
+  if (c.period >= 4) { startSeries(w, 'shootout', w.rng.chance(0.5) ? 0 : 1); return; }
   c.period++;
   c.seconds = 0;
   c.length = c.period > 2 ? RULES.extraHalf : RULES.half;
@@ -159,6 +166,7 @@ function nextPeriod(w: World): void {
 
 /** Stops the play and gives the ball to `side` for a throw at (x, z). */
 export function award(w: World, kind: RestartKind, side: Side, x: number, z: number): void {
+  if (w.series && !w.series.opening) { throwOver(w, false); return; }
   const b = w.ball, h = holderOf(w);
   w.live = false;
   w.possession = side;
@@ -307,7 +315,7 @@ function restartThrown(w: World): void {
   w.restart = null;
   w.fetcher = -1;
   w.live = true;
-  w.clock.running = true;
+  w.clock.running = w.series === null;
   if (r.kind === 'throwOff') emit(w, 'throwOff', { side: r.side, x: r.x, z: r.z });
   if (w.attack.side !== r.side) startAttack(w, r.side, r.kind === 'goalThrow' || r.kind === 'throwOff');
   setPhase(w, Phase.Play);
@@ -462,7 +470,8 @@ function punish(w: World, a: Athlete, severity: number): void {
 
 function goalScored(w: World, end: number): void {
   const side: Side = w.teams[0].dir === end ? 0 : 1, t = w.teams[side], f = w.shot, b = w.ball;
-  t.score++;
+  const apart = w.series !== null && w.config.mode === 'match'; // the throws after a match do not change its score
+  if (!apart) t.score++;
   const mine = f !== null && f.side === side && w.time - f.t0 < 4;
   const scorer = mine ? w.athletes[f.from] : w.athletes[b.touch >= 0 && w.athletes[b.touch].side === side ? b.touch : slotOf(side, 'CB')];
   const kmh = mine ? f.shot!.kmh : Math.hypot(b.vx, b.vy, b.vz) * 3.6;
@@ -476,6 +485,7 @@ function goalScored(w: World, end: number): void {
   emit(w, 'whistle', { side, data: 'double' });
   gesture(w, Act.RefGoal, end);
   w.attack.side = -1;
+  if (w.series) { throwOver(w, true); return; }
   award(w, 'throwOff', other(side), 0, 0);
   setPhase(w, Phase.Goal);
 }
@@ -487,6 +497,7 @@ function ballOut(w: World): void {
   const shot = f !== null && w.time - f.t0 < 5 && f.side === w.attack.side ? f : null;
   if (shot && (shot.shot!.outcome === 'flying' || shot.shot!.outcome === 'frame')) {
     shot.shot!.outcome = 'miss';
+    if (w.series) w.series.told = true;
     emit(w, 'miss', { side: shot.side, pid: w.athletes[shot.from].member.pid, x: s.outX, y: b.y, z: s.outZ });
   } else if (!shot && last && lastSide === w.attack.side) {
     emit(w, 'turnover', { side: lastSide, pid: last.member.pid, x: s.outX, z: s.outZ, data: 'out' });
@@ -579,7 +590,7 @@ function endSuspensions(w: World, side: Side): void {
 /** Given when the team has the ball and the play is stopped; the restart waits. */
 function takeTimeout(w: World): void {
   const r = w.restart;
-  if (!r || r.ready || w.phase === Phase.Goal || w.phase === Phase.SevenMetre) return;
+  if (!r || r.ready || w.series || w.phase === Phase.Goal || w.phase === Phase.SevenMetre) return;
   const t = w.teams[r.side];
   if (!t.timeoutWanted || t.timeoutsLeft === 0) return;
   t.timeoutWanted = false;

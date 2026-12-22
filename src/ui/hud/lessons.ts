@@ -9,14 +9,14 @@ import type { Situation } from '../../input/situation';
 import { NB } from '../lib/format';
 import { load, save } from '../lib/storage';
 
-export type Lesson = 'pass' | 'shoot' | 'aim' | 'feint' | 'special' | 'sprint' | 'call' | 'switch' | 'tackle' | 'block' | 'steal' | 'throw' | 'tactic';
+export type Lesson = 'pass' | 'shoot' | 'aim' | 'feint' | 'special' | 'sprint' | 'call' | 'switch' | 'tackle' | 'block' | 'steal' | 'throw' | 'tactic' | 'dive';
 export type Family = 'keys' | 'pad' | 'touch';
 export type Control = 'pass' | 'shoot' | 'feint' | 'special' | 'sprint' | 'tactic' | 'move' | 'aim';
 
 export const familyOf = (d: DeviceId): Family => (d === 'touch' ? 'touch' : d.startsWith('pad') ? 'pad' : 'keys');
 
 /** uses after which nobody needs to read the hint again */
-const ENOUGH: Record<Lesson, number> = { pass: 6, shoot: 5, aim: 5, feint: 4, special: 3, sprint: 4, call: 3, switch: 6, tackle: 5, block: 4, steal: 3, throw: 2, tactic: 2 };
+const ENOUGH: Record<Lesson, number> = { pass: 6, shoot: 5, aim: 5, feint: 4, special: 3, sprint: 4, call: 3, switch: 6, tackle: 5, block: 4, steal: 3, throw: 2, tactic: 2, dive: 4 };
 
 export interface Hint { lesson: Lesson; control: Control; text: string; }
 
@@ -34,6 +34,7 @@ const HINTS: Record<Lesson, Hint> = {
   steal: { lesson: 'steal', control: 'special', text: 'Intercepter' },
   throw: { lesson: 'throw', control: 'shoot', text: 'Tirer, maintenir pour armer' },
   tactic: { lesson: 'tactic', control: 'tactic', text: 'Changer de tactique' },
+  dive: { lesson: 'dive', control: 'shoot', text: 'Plonger vers le coin choisi avec les directions' },
 };
 
 /** in order of importance */
@@ -43,12 +44,12 @@ const PLANS: Record<Situation | 'loading', readonly Lesson[]> = {
   support: ['call', 'sprint', 'tactic'],
   throw: ['aim', 'throw'],
   defence: ['tackle', 'switch', 'block', 'steal', 'sprint'],
-  keeper: [],
+  keeper: ['dive'],
   wait: [],
 };
 /** on the screen the buttons have their names: only the gestures need words */
-const TOUCH_PLANS: Partial<Record<Situation | 'loading', readonly Lesson[]>> = { ball: ['aim', 'sprint'], loading: ['aim'], throw: ['aim'], support: ['sprint'], defence: ['sprint'] };
-const TOUCH_TEXT: Partial<Record<Lesson, string>> = { aim: 'Glissez le pouce sur Tir pour viser', sprint: 'Poussez le pouce hors du cercle pour sprinter' };
+const TOUCH_PLANS: Partial<Record<Situation | 'loading', readonly Lesson[]>> = { ball: ['aim', 'sprint'], loading: ['aim'], throw: ['aim'], support: ['sprint'], defence: ['sprint'], keeper: ['dive'] };
+const TOUCH_TEXT: Partial<Record<Lesson, string>> = { aim: 'Glissez le pouce sur Tir pour viser', sprint: 'Poussez le pouce hors du cercle pour sprinter', dive: 'Glissez le pouce sur Neutraliser pour plonger' };
 
 const KEY = 'hints';
 
@@ -137,6 +138,7 @@ export class Pupil {
         if (down & Btn.Feint) used('block');
         if (down & Btn.Special) used('steal');
         break;
+      case 'keeper': if (down & Btn.Shoot) used('dive'); break;
       default:
     }
   }

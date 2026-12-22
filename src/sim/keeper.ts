@@ -39,6 +39,9 @@ export function guardPoint(w: World, a: Athlete, bx: number, bz: number, out: { 
   return out;
 }
 
+/** without an order the goalkeeper of a human still dives, but late, s */
+const LATE = 0.16;
+
 const place = { x: 0, z: 0 };
 
 /** Intent of a goalkeeper while the ball is in play and not in his hands. */
@@ -80,7 +83,10 @@ export function updateKeepers(w: World): void {
   for (const m of w.keepers) {
     const a = w.athletes[m === w.keepers[0] ? 0 : 7];
     if (!a.on) continue;
-    if (f && f.shot && f.shot.keeper === a.slot && m.flight !== f.id) read(w, a, m, f);
+    if (f && f.shot && f.shot.keeper === a.slot && m.flight !== f.id) {
+      if (w.series && a.human >= 0 && a.act === Act.Save) m.flight = f.id; // he has already chosen his corner
+      else { read(w, a, m, f); if (w.series && a.human >= 0) m.goAt += LATE; }
+    }
     if (!f || m.flight !== f.id || m.done || w.time < m.goAt) continue;
     if (a.act !== Act.Save && bodyFree(a)) dive(w, a, m);
     if (a.act === Act.Save) reachOut(w, a, m);
