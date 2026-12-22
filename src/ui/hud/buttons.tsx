@@ -1,12 +1,17 @@
 /** Buttons drawn above the picture while the match runs: pause for everybody, tactic and time-out for the fingers (the keys and the pads have theirs). */
 import type { ComponentChildren } from 'preact';
+import { useRef } from 'preact/hooks';
 import { Icon } from '../kit';
 import type { IconName } from '../kit';
 import type { HudState } from './state';
 
 function Tool({ name, icon, label, onPress, children }: { name: string; icon?: IconName; label: string; onPress: () => void; children?: ComponentChildren }) {
+  // with a thumb already on the stick, most phones send no click for the second finger; those that do must not press twice
+  const second = useRef(-Infinity);
+  const up = (e: PointerEvent) => { if (e.pointerType === 'touch' && !e.isPrimary) { second.current = e.timeStamp; onPress(); } };
+  const click = (e: MouseEvent) => { if (e.timeStamp - second.current > 600) onPress(); };
   // never in the tab order: Space and Enter belong to the game
-  return <button type="button" class={`h-tool h-tool--${name}`} tabIndex={-1} aria-label={label} data-sound="none" onClick={onPress}>{icon && <Icon name={icon} size="1.375rem" />}{children && <span>{children}</span>}</button>;
+  return <button type="button" class={`h-tool h-tool--${name}`} tabIndex={-1} aria-label={label} data-sound="none" onPointerUp={up} onClick={click}>{icon && <Icon name={icon} size="1.375rem" />}{children && <span>{children}</span>}</button>;
 }
 
 export function Tools({ state, touch, onPause, onTactic, onTimeout }: { state: HudState; touch: boolean; onPause: () => void; onTactic: () => void; onTimeout: (() => void) | null }) {

@@ -139,7 +139,8 @@
   border: 0.1875rem solid var(--line);
   border-radius: 0 var(--post) var(--post) 0;
 }
-.h-clock { pointer-events: auto; }
+.h-clock { position: relative; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+.h-clock::after { content: ''; position: absolute; inset: -0.75rem -0.75rem -0.75rem -0.25rem; } /* easier to hit */
 .h-clock b { font-size: 1.75rem; }
 .h-clock b small { font-size: 0.6em; }
 .h-clock > small {

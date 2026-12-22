@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Act } from '../../src/shared/actions';
-import { NO_INPUT } from '../../src/shared/types';
+import { Btn, NO_INPUT } from '../../src/shared/types';
 import type { Controller, MatchEvent } from '../../src/shared/types';
 import { giveBall } from '../../src/sim/flow';
 import { Match } from '../../src/sim/match';
@@ -37,6 +37,28 @@ describe('hidden toy cannon', () => {
       if (events.some((e) => e.type === 'goal' && e.side === 0)) goals++;
     }
     expect(goals).toBeGreaterThanOrEqual(5);
+  });
+
+  it('throws with the button of the shot, and gives the button back when it is put away', () => {
+    for (const out of [true, false]) {
+      const { m, w } = live(4), a = w.athletes[3], events: MatchEvent[] = [];
+      a.x = w.teams[0].dir * 10; a.z = 0; a.vx = a.vz = 0;
+      giveBall(w, a);
+      m.step([NO_INPUT]);
+      m.toggleCannon(0);
+      if (!out) m.toggleCannon(0);
+      for (let t = 0; t < 70; t++) { m.step([{ ...NO_INPUT, btn: t < 20 ? Btn.Shoot : 0 }]); events.push(...m.drainEvents()); }
+      const speed = events.find((e) => e.type === 'shot')?.value ?? 0;
+      if (out) expect(speed).toBeGreaterThan(150); else expect(speed).toBeLessThan(150);
+    }
+  });
+
+  it('also throws in a series of seven metre throws', () => {
+    const m = new Match({ ...sampleConfig(), seed: 5, mode: 'shootout', controllers: [human] }), events: MatchEvent[] = [];
+    m.skipIntro();
+    m.toggleCannon(0);
+    for (let t = 0; t < 60 * 40 && !events.some((e) => e.type === 'shot' && e.side === 0); t++) { m.step([{ ...NO_INPUT, btn: t % 40 < 5 ? Btn.Shoot : 0 }]); events.push(...m.drainEvents()); }
+    expect(events.find((e) => e.type === 'shot' && e.side === 0)!.value).toBeGreaterThan(150);
   });
 
   it('knocks over the opponent who has the ball; he drops it, gets up and the match goes on', () => {

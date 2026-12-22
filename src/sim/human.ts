@@ -6,6 +6,7 @@ import { angleDiff, clamp, clamp01, lerp } from '../shared/math';
 import { Btn, NO_INPUT, Phase, Stance } from '../shared/types';
 import type { AttackPlay, Controller, DefenceSystem, PlayerInput } from '../shared/types';
 import { bestPass, chooseAim, shotFor } from './ai/carrier';
+import { fireCannon } from './cannon';
 import { runToBall } from './ai/chase';
 import { passRisk } from './sense';
 import { seriesKeeper, seriesSlot } from './series';
@@ -35,7 +36,11 @@ export function updateHumans(w: World, inputs: readonly PlayerInput[]): void {
     choose(w, p, k, (input.btn & Btn.Pass) !== 0 && (p.btn & Btn.Pass) === 0);
     menuButtons(w, p, input);
     const a = p.slot >= 0 ? w.athletes[p.slot] : null;
-    if (a && humanDrives(w, a)) act(w, a, p, input);
+    if (a && humanDrives(w, a)) {
+      const cannon = p.cannon && !isKeeper(a); // the toy cannon is out: the button of the shot throws with it
+      act(w, a, p, cannon ? { ...input, btn: input.btn & ~Btn.Shoot } : input);
+      if (cannon && pressed(p, input, Btn.Shoot)) fireCannon(w, k);
+    }
     else { p.loading = -1; p.charge = 0; p.passing = -1; if (p.aim) p.aim = null; }
     p.btn = input.btn;
   }

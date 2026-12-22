@@ -105,7 +105,7 @@ export function HintLines({ state, many }: { state: HudState; many: boolean }) {
     <div class="h-hints">
       {lines.map((l) => (
         <p key={l.controller} style={many ? { '--who': controllerColor(l.controller) } : undefined} class={cx('t-label', many && 'is-many')}>
-          {l.hints.map(({ hint, keys }) => <span key={hint.lesson}>{keys && <KeyCap>{keys}</KeyCap>}{hint.text}</span>)}
+          {l.hints.map(({ hint, keys }) => <span key={hint.lesson}>{keys && <KeyCap>{keys}</KeyCap>}{hint.control === 'shoot' && keys && state.cannon.value ? 'Tirer au canon' : hint.text}</span>)}
         </p>
       ))}
     </div>

@@ -15,8 +15,10 @@ await Promise.all([
       await page.locator('.h-clock').click(); await page.waitForTimeout(250);
       console.log('keys note:', await note(page));
       await page.screenshot({ path: `${out}/c-keys-0.png` });
-      for (let i = 1; i <= 5; i++) { await page.keyboard.press('c'); await page.waitForTimeout(60); await page.screenshot({ path: `${out}/c-keys-${i}.png` }); await page.waitForTimeout(900); }
-      if (await page.locator('.h-clock').count()) { await page.locator('.h-clock').click(); await page.waitForTimeout(250); console.log('keys note:', await note(page)); }
+      await page.locator('.h-clock').click(); await page.waitForTimeout(250); console.log('keys note:', await note(page)); // away again, then out with the key
+      await page.keyboard.press('c'); await page.waitForTimeout(250); console.log('keys C:', await note(page), '| hints:', (await page.locator('.h-hints').allInnerTexts()).join(' ').replace(/\s+/g, ' '));
+      for (let i = 1; i <= 5; i++) { await page.keyboard.press('k'); await page.waitForTimeout(60); await page.screenshot({ path: `${out}/c-keys-${i}.png` }); await page.waitForTimeout(900); }
+      await page.keyboard.press('c'); await page.waitForTimeout(250); console.log('keys C:', await note(page));
     } catch (e) { console.log('keys', String(e).slice(0, 300)); }
   })(),
   only !== 'keys' && (async () => {

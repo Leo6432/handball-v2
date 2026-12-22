@@ -50,11 +50,16 @@ function Possession({ state }: { state: HudState }) {
   );
 }
 
-/** hidden button: a press on the clock takes out the toy cannon or puts it away. Nothing shows it, on purpose */
+/**
+ * Hidden button: a press on the clock takes out the toy cannon or puts it away. Nothing shows it, on purpose. At the press and not at the
+ * click: with a thumb already on the stick, a phone sends no click for the second finger. data-solid: the mouse does not throw the ball there.
+ */
+const secret = (press: () => void) => ({ 'data-solid': '', onPointerDown: (e: PointerEvent) => { if (e.button === 0) press(); } });
+
 function Clock({ state, onSecret }: { state: HudState; onSecret: () => void }) {
   const period = state.period.value;
   return (
-    <span class={cx('h-clock', state.stopped.value && 'is-stopped')} onClick={onSecret} aria-label={periodLong(period)}>
+    <span class={cx('h-clock', state.stopped.value && 'is-stopped')} {...secret(onSecret)} aria-label={periodLong(period)}>
       {period >= 5 ? <b class="t-num">7<small>{NB}m</small></b> : <b class="t-num t-tab">{state.clock}</b>}
       <small>{period >= 5 ? 'Jets' : periodShort(period)}</small>
     </span>
@@ -113,7 +118,7 @@ export function TrainingBoard({ state, keeper, onSecret }: { state: HudState; ke
       <div class="h-bar">
         <span class="h-practice-title t-label">{keeper ? 'Entraînement du gardien' : 'Entraînement au tir'}</span>
         <b class="h-goals t-num"><span key={good} class={good ? 'h-flap' : undefined}>{good}</span></b>
-        <span class="h-clock" onClick={onSecret}><b class="t-num t-tab">{tries ? `${Math.round((good / tries) * 100)}${NB}%` : '–'}</b><small>{`${tries}${NB}tir${tries >= 2 ? 's' : ''}`}</small></span>
+        <span class="h-clock" {...secret(onSecret)}><b class="t-num t-tab">{tries ? `${Math.round((good / tries) * 100)}${NB}%` : '–'}</b><small>{`${tries}${NB}tir${tries >= 2 ? 's' : ''}`}</small></span>
       </div>
     </section>
   );
