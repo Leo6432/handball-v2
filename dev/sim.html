@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SEPT METRES - match engine</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; background: #14181f; color: #dfe5ee; font: 13px/1.4 system-ui, sans-serif; }
+      main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; padding: 12px; height: 100vh; box-sizing: border-box; }
+      canvas { width: 100%; height: calc(100vh - 80px); display: block; background: #1b2029; border-radius: 6px; }
+      form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+      input, select, button { font: inherit; background: #232a35; color: inherit; border: 1px solid #3a4454; border-radius: 4px; padding: 3px 8px; }
+      input[type='number'], input[type='text'] { width: 70px; }
+      #log { overflow: auto; height: calc(100vh - 24px); font: 11px/1.45 ui-monospace, monospace; white-space: pre; background: #1b2029; border-radius: 6px; padding: 8px; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <form id="bar">
+          <button type="button" id="play">Pause</button>
+          <button type="button" id="step">Step</button>
+          <label>speed <select id="speed"><option>0.1</option><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option><option>8</option></select></label>
+          <label>t <input id="time" type="number" min="0" step="1" value="0" /></label>
+          <label>seed <input id="seed" type="number" min="1" step="1" /></label>
+          <label>teams <input id="teams" type="text" /></label>
+          <label>half <input id="half" type="number" min="60" step="60" /></label>
+          <label><input id="crop" type="checkbox" /> half court</label>
+          <label><input id="tasks" type="checkbox" /> tasks</label>
+        </form>
+        <canvas id="view"></canvas>
+      </section>
+      <div id="log"></div>
+    </main>
+    <script type="module" src="./sim.ts"></script>
+  </body>
+</html>

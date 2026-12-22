@@ -1,0 +1,220 @@
+/** Heart of the HUD: receives the images of the match, knows which panel is open and who owns the keys (the game or the panels). */
+import { batch, signal } from '@preact/signals';
+import type { Signal } from '@preact/signals';
+import type { DeviceId, HudContext, Settings } from '../../shared/contracts';
+import { Btn, Phase } from '../../shared/types';
+import type { FrameState, MatchEvent, Side } from '../../shared/types';
+import { Coach } from './coach';
+import { TeamDesk, changesText, nextTactic } from './desk';
+import { feelOf } from './feel';
+import { Lessons } from './lessons';
+import { MatchReader } from './reader';
+import { createHudState } from './state';
+import type { HudState } from './state';
+
+/** pause and halfTime stop the game; end is the last page of the match */
+export type PanelName = 'pause' | 'half' | 'end';
+
+/** seconds of pictures before the summary comes: the joy, the players who leave the court */
+const HALF_AFTER = 2.2, END_AFTER = 4.2;
+/** after this time the director shows the scorer: the helps drawn at the feet of the athletes have no place there */
+const GOAL_CLOSE_UP = 0.9, GOAL_BACK = 3.1;
+
+export class HudModel {
+  readonly state: HudState = createHudState();
+  readonly panel: Signal<PanelName | null> = signal<PanelName | null>(null);
+  readonly settings: Signal<Settings>;
+  /** the fingers play: buttons and places of the messages change */
+  readonly touch: Signal<boolean>;
+  /** a goal banner may come during the replay, everything else waits */
+  readonly lessons = new Lessons();
+  /** teams played on this device */
+  readonly desks: readonly TeamDesk[];
+  readonly reader: MatchReader;
+  /** why the pause opened by itself, '' when the player asked */
+  readonly reason = signal('');
+
+  private readonly coach: Coach;
+  private inMatch = true;
+  private halfDone = false;
+  private endDone = false;
+  private wantsTimeout = 0;
+  private readonly stops: (() => void)[] = [];
+
+  constructor(readonly ctx: HudContext) {
+    const { session, input, devices } = ctx, { config } = session;
+    this.settings = signal(ctx.settings);
+    this.touch = signal(this.device(0) === 'touch' && session.localControllers.length > 0);
+    const sides = new Set<Side>();
+    for (const id of session.localControllers) { const c = config.controllers.find((x) => x.id === id); if (c) sides.add(c.side); }
+    this.desks = [...sides].map((side) => new TeamDesk(session, side, config.teams[side]));
+    this.reader = new MatchReader(config, this.state, () => session.stats, sides);
+    this.coach = new Coach(input, devices, session.localControllers, this.lessons, this.state);
+
+    // pads and focus are handled by the navigation of the interface; the keyboard is in the hands of the input module during the match
+    this.stops.push(input.onMenu((cmd, device) => { if (cmd === 'pause' && !device.startsWith('pad') && this.inMatch) this.open('pause'); }));
+    this.stops.push(input.onDevices(() => this.onDevices()));
+    const away = () => { if (document.hidden) this.interrupt(''); };
+    const blur = () => this.interrupt('');
+    document.addEventListener('visibilitychange', away);
+    window.addEventListener('blur', blur);
+    this.stops.push(() => { document.removeEventListener('visibilitychange', away); window.removeEventListener('blur', blur); });
+  }
+
+  /* ---------------- people ---------------- */
+
+  device(i: number): DeviceId { return this.ctx.input.current?.(i) ?? this.ctx.devices[i] ?? 'keyboard1'; }
+
+  /** team of the person who plays on the screen */
+  get touchSide(): Side | null {
+    const { session } = this.ctx;
+    const i = session.localControllers.findIndex((_, n) => this.device(n) === 'touch');
+    return i < 0 ? null : session.config.controllers.find((c) => c.id === session.localControllers[i])?.side ?? null;
+  }
+
+  private onDevices(): void {
+    const { session, input } = this.ctx;
+    this.touch.value = this.touchSide !== null;
+    const gone = session.localControllers.some((_, i) => { const d = this.device(i); return d.startsWith('pad') && input.devices.some((x) => x.id === d && !x.connected); });
+    if (gone) this.interrupt('Une manette est débranchée.');
+  }
+
+  /* ---------------- one image ---------------- */
+
+  update(frame: FrameState, events: readonly MatchEvent[], dt: number): void {
+    const { session, view, audio } = this.ctx, s = this.state;
+    const time = this.blocking && session.canPause ? 0 : dt;
+    batch(() => {
+      this.reader.read(frame, events, time, view.cinematic);
+      const net = session.net;
+      const known = s.net.value;
+      if (net && (!known || known.quality !== net.quality || known.notice !== net.notice || Math.abs(known.ping - net.ping) > 8)) s.net.value = { quality: net.quality, ping: net.ping, notice: net.notice };
+      const c = audio.caption;
+      s.caption.value = c && performance.now() < c.until ? c.text : '';
+      this.phases(frame, time);
+      this.coach.update(frame, time, this.settings.value.hints);
+    });
+    this.timeoutAsked(frame);
+    if (time > 0 && this.settings.value.vibration && events.length) this.feel(frame, events);
+    this.sync();
+  }
+
+  /** helps near the athletes: only on the game camera, never on the pictures of the director */
+  liveVisible(frame: FrameState): boolean {
+    return this.state.scene.value === 'play' && this.panel.value === null && !(frame.phase === Phase.Goal && frame.phaseT > GOAL_CLOSE_UP && frame.phaseT < GOAL_BACK);
+  }
+
+  private phases(frame: FrameState, dt: number): void {
+    const { session } = this.ctx;
+    if (frame.phase === Phase.HalfTime) {
+      if (!this.halfDone && frame.phaseT > HALF_AFTER && dt > 0 && this.panel.value === null) { this.halfDone = true; this.open('half'); }
+    } else {
+      this.halfDone = false;
+      // online the match goes on without waiting for the reader
+      if (this.panel.value === 'half') this.close();
+    }
+    const cut = session.net?.cut === true;
+    if (!this.endDone && session.result && (cut || (frame.phase === Phase.FullTime && frame.phaseT > END_AFTER))) { this.endDone = true; this.open('end'); }
+  }
+
+  private timeoutAsked(frame: FrameState): void {
+    const { session, input } = this.ctx;
+    session.localControllers.forEach((id, i) => {
+      const bit = 1 << i;
+      const down = ((input.last?.(i).btn ?? 0) & Btn.Timeout) !== 0;
+      if (down && !(this.wantsTimeout & bit)) { const c = session.config.controllers.find((x) => x.id === id); if (c) this.tellTimeout(frame, c.side); }
+      if (down) this.wantsTimeout |= bit; else this.wantsTimeout &= ~bit;
+    });
+  }
+
+  private feel(frame: FrameState, events: readonly MatchEvent[]): void {
+    const { session, input } = this.ctx;
+    session.localControllers.forEach((id, i) => {
+      const c = session.config.controllers.find((x) => x.id === id);
+      if (!c) return;
+      const me = { side: c.side, pid: frame.players[frame.controlled[id]]?.pid ?? '' };
+      let best = null;
+      for (const e of events) { const f = feelOf(e, me); if (f && (!best || f.strength > best.strength)) best = f; }
+      if (best) input.rumble(this.device(i), best.strength, best.ms);
+    });
+  }
+
+  /** the keys belong to the game only while it is on the screen without a panel */
+  sync(): void {
+    const play = this.panel.value === null && this.state.scene.value === 'play';
+    if (play === this.inMatch) return;
+    this.inMatch = play;
+    this.ctx.input.setInMatch(play);
+  }
+
+  /* ---------------- actions ---------------- */
+
+  get blocking(): boolean { return this.panel.value === 'pause' || this.panel.value === 'half'; }
+
+  open(panel: PanelName, reason = ''): void {
+    if (this.panel.value === 'end' || this.panel.value === panel) return;
+    batch(() => {
+      for (const d of this.desks) d.open();
+      this.reason.value = reason;
+      this.panel.value = panel;
+    });
+    this.sync();
+  }
+
+  close(): void {
+    if (this.panel.value === null || this.panel.value === 'end') return;
+    const { frame } = this.ctx.session;
+    for (const d of this.desks) {
+      const list = d.close();
+      if (list.length && frame.phase !== Phase.HalfTime) this.reader.tell('info', 'Au prochain arrêt', changesText(list, (pid) => this.reader.people.get(pid)?.name ?? ''), d.side);
+    }
+    this.panel.value = null;
+    this.lessons.flush();
+    this.sync();
+  }
+
+  toggle(): void { if (this.panel.value === null) this.open('pause'); else if (this.panel.value === 'pause') this.close(); }
+
+  /** something took the player away: call, other window, pad without battery */
+  private interrupt(reason: string): void {
+    const { session } = this.ctx;
+    if (session.canPause && !session.result && this.panel.value === null) this.open('pause', reason);
+  }
+
+  skip(): void {
+    const { session, view } = this.ctx;
+    if (this.state.scene.value === 'intro') session.skipIntro();
+    view.skipCinematic();
+  }
+
+  set(patch: Partial<Settings>): void {
+    this.settings.value = { ...this.settings.value, ...patch };
+    this.ctx.onSettings(this.settings.value);
+  }
+
+  changeTactic(): void {
+    const side = this.touchSide;
+    if (side === null) return;
+    this.ctx.session.setTactics(side, nextTactic(this.ctx.session.frame, side));
+  }
+
+  askTimeout(): void {
+    const side = this.touchSide;
+    if (side === null) return;
+    this.ctx.session.requestTimeout(side);
+    this.tellTimeout(this.ctx.session.frame, side);
+  }
+
+  private tellTimeout(frame: FrameState, side: Side): void {
+    if (frame.phase === Phase.Timeout) return;
+    const left = frame.teams[side].timeoutsLeft;
+    this.reader.tell('clock', 'Temps mort', left > 0 ? 'Accordé au prochain arrêt, avec le ballon' : 'Il n’en reste plus', side);
+  }
+
+  quit(): void { this.ctx.onQuit(); }
+
+  dispose(): void {
+    for (const stop of this.stops) stop();
+    this.lessons.flush();
+  }
+}

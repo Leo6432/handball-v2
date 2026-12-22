@@ -1,0 +1,103 @@
+/*
+ * Touch controls (src/input/touch.ts). Flat colours of the court: the goal area for the shot, a painted line for the pass, ink for the rest.
+ * The tokens come from src/ui/theme.css; the fallbacks let the controls work alone.
+ */
+.tc {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  overflow: hidden;
+  /* not used for the layout: read by the script to know the safe areas of the screen */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: var(--font, 'Archivo Variable', system-ui, sans-serif);
+  --tc-line: var(--line, #fff8ec);
+  --tc-ink: var(--ink, #0a1315);
+  --tc-area: var(--area, #f4683d);
+  --tc-resin: var(--resin, #ffb81f);
+}
+.tc.tc-on { display: block; }
+
+/* ---- arcs of the right thumb: the 6 m and the 9 m lines ---- */
+.tc-arcs { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tc-solid, .tc-dashed { fill: none; stroke: var(--tc-line); }
+.tc-solid { stroke-width: 2.5; opacity: 0.42; }
+.tc-dashed { stroke-width: 2; stroke-dasharray: 9 8; opacity: 0.3; }
+
+/* ---- stick ---- */
+.tc-stick { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0.5; pointer-events: none; transition: opacity 160ms; will-change: transform; }
+.tc-stick.tc-held { opacity: 1; }
+.tc-rings { position: absolute; width: var(--size); height: var(--size); left: calc(var(--size) / -2); top: calc(var(--size) / -2); overflow: visible; }
+.tc-ring6 { fill: rgb(10 19 21 / 0.34); stroke: var(--tc-line); stroke-width: 4; }
+.tc-ring9 { fill: none; stroke: var(--tc-line); stroke-width: 3; stroke-dasharray: 18 14.500; opacity: 0.6; }
+.tc-fast .tc-ring9 { stroke: var(--tc-resin); opacity: 1; stroke-width: 6; }
+.tc-knob { position: absolute; left: 0; top: 0; will-change: transform; }
+.tc-ball { position: absolute; display: block; width: calc(54px * var(--k, 1)); height: calc(54px * var(--k, 1)); left: calc(-27px * var(--k, 1)); top: calc(-27px * var(--k, 1)); }
+.tc-ball-skin { fill: var(--tc-line); }
+.tc-ball-seam { fill: none; stroke: var(--tc-ink); stroke-width: 2; stroke-linecap: round; opacity: 0.7; }
+.tc-fast .tc-ball-skin { fill: var(--tc-resin); }
+
+/* ---- buttons ---- */
+.tc-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: calc(2.500px * var(--k, 1)) solid rgb(255 248 236 / 0.86);
+  background: rgb(10 19 21 / 0.5);
+  color: var(--tc-line);
+  font-size: calc(17px * var(--k, 1));
+  font-weight: 750;
+  font-stretch: 70%;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: transform 90ms ease-out, opacity 160ms;
+}
+.tc-btn.tc-long { font-size: calc(14.500px * var(--k, 1)); font-stretch: 62%; }
+.tc-pass { background: rgb(255 248 236 / 0.9); border-color: transparent; color: var(--tc-ink); font-size: calc(18.500px * var(--k, 1)); }
+.tc-pass.tc-long { font-size: calc(15px * var(--k, 1)); }
+.tc-shoot { background: var(--tc-area); border-color: var(--tc-line); color: var(--tc-ink); font-size: calc(31px * var(--k, 1)); font-weight: 850; font-stretch: 66%; }
+.tc-shoot.tc-long { font-size: calc(20px * var(--k, 1)); }
+.tc-btn.tc-down { background: var(--tc-resin); border-color: var(--tc-ink); color: var(--tc-ink); transform: scale(0.93); }
+/* what has no effect at the moment steps back */
+.tc[data-now='wait'] .tc-btn { opacity: 0.4; }
+.tc[data-now='support'] .tc-shoot, .tc[data-now='support'] .tc-feint, .tc[data-now='support'] .tc-special { opacity: 0.62; }
+.tc[data-now='throw'] .tc-pass, .tc[data-now='throw'] .tc-sprint { opacity: 0.35; }
+
+.tc-gauge { position: absolute; inset: -14%; width: 128%; height: 128%; transform: rotate(-90deg); display: none; }
+.tc-loading .tc-gauge { display: block; }
+.tc-gauge circle { fill: none; stroke: var(--tc-resin); stroke-width: 7; }
+
+/* ---- small goal above the thumb that aims ---- */
+.tc-goal {
+  position: absolute;
+  width: calc(126px * var(--k, 1));
+  height: calc(84px * var(--k, 1));
+  transform: translate(-50%, -100%);
+  border: calc(4px * var(--k, 1)) solid var(--tc-line);
+  border-bottom: 0;
+  background: rgb(10 19 21 / 0.62);
+  container-type: size;
+  display: none;
+  pointer-events: none;
+}
+.tc-aims .tc-goal { display: block; }
+.tc-aims .tc-feint, .tc-aims .tc-special { opacity: 0.12; }
+.tc-goal-dot { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.tc-goal-dot::before {
+  content: '';
+  position: absolute;
+  width: calc(18px * var(--k, 1));
+  height: calc(18px * var(--k, 1));
+  margin: calc(-9px * var(--k, 1));
+  border-radius: 50%;
+  background: var(--tc-resin);
+}

@@ -7,5 +7,6 @@
   "point": {"thumb": [22, 36, 36], "index": [2, 4, 2], "middle": [74, 94, 60], "ring": [76, 94, 60], "pinky": [78, 92, 58]},
   "two": {"thumb": [24, 40, 40], "index": [0, 3, 2], "middle": [0, 3, 2], "ring": [76, 94, 60], "pinky": [78, 92, 58], "spread": {"index": 9, "middle": -7}},
   "grab": {"thumb": [8, 20, 20], "index": [28, 40, 24], "middle": [30, 42, 24], "ring": [32, 44, 24], "pinky": [34, 44, 24]},
-  "whistle": {"thumb": [16, 26, 24], "index": [46, 62, 30], "middle": [60, 80, 50], "ring": [66, 84, 50], "pinky": [70, 84, 50]}
+  "whistle": {"thumb": [16, 26, 24], "index": [46, 62, 30], "middle": [60, 80, 50], "ring": [66, 84, 50], "pinky": [70, 84, 50]},
+  "flat": {"thumb": [6, 6, 4], "index": [3, 4, 2], "middle": [3, 4, 2], "ring": [3, 5, 3], "pinky": [4, 6, 3], "spread": {"thumb": 4, "index": 1, "middle": 0, "ring": -1, "pinky": -3}}
 }

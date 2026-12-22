@@ -150,6 +150,8 @@ export interface TeamSetup {
   lineup: Record<Pos, string>;
   /** pid of the captain */
   captain?: string;
+  /** pid of the first choice for the seven metre throws (chosen by src/modes/lineup.ts; best `m7` on court when absent) */
+  sevenShooter?: string;
   tactics: Tactics;
 }
 
@@ -186,6 +188,23 @@ export interface MatchConfig {
   knockout: boolean;
   /** strict handling rules (3 steps, 3 seconds, double dribble) also for humans */
   strictHandling?: boolean;
+  /** what the match is, in French, for the presentation, the scoreboard and the commentary; everything is optional */
+  info?: MatchInfo;
+}
+
+export interface MatchInfo {
+  /** 'Daikin StarLigue' */
+  competition?: string;
+  /** 'Journée 12', 'Quart de finale retour' */
+  round?: string;
+  /** hall and city of the match */
+  venue?: string;
+  /** ISO day, '2026-12-05' */
+  date?: string;
+  /** nobody plays at home */
+  neutral?: boolean;
+  /** second leg: score of the first one, in the order of `teams` of this match */
+  firstLeg?: [number, number];
 }
 
 /* ------------------------------------------------------------------ */
@@ -386,7 +405,7 @@ export interface FrameState {
   referees: [RefereeFrame, RefereeFrame];
   /** passive play: 0 = none, otherwise passes left + 1 */
   passive: number;
-  /** slot controlled by each controller, same order as MatchConfig.controllers */
+  /** slot controlled by each controller, same order as MatchConfig.controllers; -1 = nobody (online: this person is away, the AI plays for him) */
   controlled: number[];
   /** shot loading of each controller 0..1, 0 = not loading */
   charge: number[];

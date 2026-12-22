@@ -1,0 +1,400 @@
+/*
+ * SEPT MÈTRES : tokens and base styles, shared by the menus, the HUD and the competitions.
+ * Every colour comes from the floor of a handball court. See docs/DESIGN.md.
+ */
+@import '@fontsource-variable/archivo/wdth.css';
+
+:root {
+  /* ---- materials ---- */
+  /* floor: petrol Taraflex */
+  --floor-deep: #07363f;
+  --floor-low: #0a424e;
+  --floor: #0b4d5b;
+  --floor-up: #125f6c;
+  --floor-edge: #2f8896;
+  --floor-mute: #8dbfc5;
+  --floor-soft: #b9dade;
+  /* goal area: coral orange */
+  --area-soft: #ff9f7e;
+  --area: #f4683d;
+  --area-deep: #dd5229;
+  --area-dark: #ad3a16;
+  /* painted lines: warm white */
+  --line: #fff8ec;
+  --line-low: #f2e9d9;
+  --line-edge: #d8cab2;
+  /* ink */
+  --ink: #0a1315;
+  --ink-up: #18282c;
+  --ink-soft: #41504f;
+  /* resin: what is active, and only that */
+  --resin: #ffb81f;
+  --resin-dark: #855200;
+  /* gain, success */
+  --mint: #7fe0c4;
+  --mint-dark: #0b6e55;
+  /* two players or two teams compared in a chart (validated for colour-blind readers) */
+  --series-a: #f26a3f;
+  --series-b: #3cae93;
+
+  /* ---- type: one family, three widths ---- */
+  --font: 'Archivo Variable', 'Archivo Narrow', 'Arial Narrow', system-ui, sans-serif;
+  --w-tight: 62%; /* numerals, titles, names */
+  --w-snug: 86%; /* labels, buttons, tables */
+  --w-text: 100%; /* sentences */
+
+  --s-fine: 0.8125rem;
+  --s-label: 0.9375rem;
+  --s-text: 1rem;
+  --s-lead: 1.1875rem;
+  --s-head: 1.625rem;
+  --s-title: clamp(2.25rem, 1.4rem + 2.6vw, 3.75rem);
+  --s-big: clamp(3.5rem, 2rem + 5vw, 6.5rem);
+  --s-huge: clamp(5.5rem, 3rem + 9vw, 12rem);
+
+  /* ---- space ---- */
+  --g1: 0.25rem;
+  --g2: 0.5rem;
+  --g3: 0.75rem;
+  --g4: 1rem;
+  --g5: 1.5rem;
+  --g6: 2rem;
+  --g7: 3rem;
+  --g8: 4.5rem;
+  /* side margins of a screen, notch included */
+  --pad-l: max(clamp(1rem, 3.4vw, 3.5rem), env(safe-area-inset-left));
+  --pad-r: max(clamp(1rem, 3.4vw, 3.5rem), env(safe-area-inset-right));
+  --pad-t: max(clamp(0.75rem, 2.6vh, 2rem), env(safe-area-inset-top));
+  --pad-b: max(clamp(0.75rem, 2.6vh, 2rem), env(safe-area-inset-bottom));
+
+  /* ---- shapes ---- */
+  --tape: 0.1875rem; /* width of a painted line */
+  --hair: 1px;
+  --r: 0.125rem; /* corners are cut like tape */
+  --round: 100rem; /* end of the goal area */
+  --arc: clamp(2.5rem, 9vmin, 6rem); /* one big quarter circle per zone */
+  --tap: max(44px, 2.75rem);
+
+  /* ---- motion ---- */
+  --t1: 120ms;
+  --t2: 180ms;
+  --t3: 240ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pass: cubic-bezier(0.4, 0, 0.25, 1);
+
+  /* ---- layers ---- */
+  --z-bar: 10;
+  --z-dialog: 50;
+  --z-toast: 70;
+
+  color-scheme: dark;
+}
+
+/*
+ * ---- grounds: put one of these classes on a zone, every component inside adapts ----
+ * .is-pick is a chosen card or row: it takes the opposite ground, white on the floor, ink on white or coral.
+ */
+:root,
+.on-floor {
+  --bg: var(--floor);
+  --fg: var(--line);
+  --fg-2: var(--floor-soft);
+  --fg-3: var(--floor-mute);
+  --well: var(--floor-low);
+  --raise: var(--floor-up);
+  --rule: #2b7380;
+  --go: var(--area);
+  --go-hover: #ff7c52;
+  --go-fg: var(--ink);
+  --pick: var(--line);
+  --pick-fg: var(--ink);
+  --good: var(--mint);
+  --warn: var(--resin);
+  --bad: var(--area-soft);
+  --ring: var(--resin);
+  --ring-gap: var(--ink);
+}
+.on-deep {
+  --bg: var(--floor-deep);
+  --fg: var(--line);
+  --fg-2: var(--floor-soft);
+  --fg-3: var(--floor-mute);
+  --well: #052b33;
+  --raise: var(--floor-low);
+  --rule: #22606c;
+  --go: var(--area);
+  --go-hover: #ff7c52;
+  --go-fg: var(--ink);
+  --pick: var(--line);
+  --pick-fg: var(--ink);
+  --good: var(--mint);
+  --warn: var(--resin);
+  --bad: var(--area-soft);
+  --ring: var(--resin);
+  --ring-gap: var(--ink);
+}
+.on-area {
+  --bg: var(--area);
+  --fg: var(--ink);
+  --fg-2: #26140e;
+  --fg-3: #45200f;
+  --well: var(--area-deep);
+  --raise: #ff7c52;
+  --rule: #b9441f;
+  --go: var(--ink);
+  --go-hover: var(--ink-up);
+  --go-fg: var(--line);
+  --pick: var(--ink);
+  --pick-fg: var(--line);
+  --good: var(--ink);
+  --warn: var(--ink);
+  --bad: var(--ink);
+  --ring: var(--line);
+  --ring-gap: var(--ink);
+}
+.on-line,
+.is-pick {
+  --bg: var(--line);
+  --fg: var(--ink);
+  --fg-2: var(--ink-soft);
+  --fg-3: #5d6b6a;
+  --well: var(--line-low);
+  --raise: #fff;
+  --rule: var(--line-edge);
+  --go: var(--area);
+  --go-hover: #ff7c52;
+  --go-fg: var(--ink);
+  --pick: var(--ink);
+  --pick-fg: var(--line);
+  --good: var(--mint-dark);
+  --warn: var(--resin-dark);
+  --bad: var(--area-dark);
+  --ring: var(--resin);
+  --ring-gap: var(--ink);
+  --series-a: #dd5229;
+  --series-b: #1f9e82;
+  color-scheme: light;
+}
+.on-ink,
+.on-line .is-pick,
+.on-area .is-pick {
+  --bg: var(--ink);
+  --fg: var(--line);
+  --fg-2: var(--floor-soft);
+  --fg-3: var(--floor-mute);
+  --well: var(--ink-up);
+  --raise: #22363b;
+  --rule: #30464b;
+  --go: var(--area);
+  --go-hover: #ff7c52;
+  --go-fg: var(--ink);
+  --pick: var(--line);
+  --pick-fg: var(--ink);
+  --good: var(--mint);
+  --warn: var(--resin);
+  --bad: var(--area-soft);
+  --ring: var(--resin);
+  --ring-gap: var(--ink);
+  --series-a: #f26a3f;
+  --series-b: #3cae93;
+}
+.on-floor,
+.on-deep,
+.on-area,
+.on-line,
+.on-ink,
+.sm .is-pick {
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+/* ---- base ---- */
+html {
+  /* one unit for a phone, a laptop and a television across the room */
+  font-size: clamp(93.75%, 0.55vw + 0.9vh, 150%);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+@media (max-height: 480px) {
+  html {
+    font-size: 87.5%;
+  }
+}
+body {
+  margin: 0;
+}
+
+/* everything drawn by the interface lives in a .sm root: the page around it is left alone */
+.sm,
+.sm *,
+.sm *::before,
+.sm *::after {
+  box-sizing: border-box;
+}
+.sm {
+  font-family: var(--font);
+  font-size: var(--s-text);
+  font-weight: 450;
+  font-stretch: var(--w-text);
+  line-height: 1.45;
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+.sm :where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure, fieldset, table) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sm :where(ul, ol) {
+  list-style: none;
+}
+.sm :where(button, input, select, textarea) {
+  font: inherit;
+  font-stretch: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+.sm :where(button) {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sm :where(button:disabled) {
+  cursor: default;
+}
+.sm :where(svg, img) {
+  display: block;
+}
+.sm :where(a) {
+  color: inherit;
+}
+.sm ::selection {
+  background: var(--resin);
+  color: var(--ink);
+}
+
+/* ---- type roles ---- */
+.t-huge,
+.t-big,
+.t-title,
+.t-head,
+.t-num,
+.t-name {
+  font-stretch: var(--w-tight);
+  font-weight: 800;
+  word-spacing: 0.09em; /* the spaces of the tight width are too thin for French names */
+}
+.t-huge {
+  font-size: var(--s-huge);
+  line-height: 0.82;
+}
+.t-big {
+  font-size: var(--s-big);
+  line-height: 0.86;
+}
+.t-title {
+  font-size: var(--s-title);
+  line-height: 0.94;
+}
+.t-head {
+  font-size: var(--s-head);
+  line-height: 1.05;
+}
+.t-name {
+  line-height: 1;
+}
+.t-num {
+  line-height: 0.86;
+}
+.t-lead {
+  font-size: var(--s-lead);
+  line-height: 1.4;
+}
+.t-label {
+  font-size: var(--s-label);
+  font-weight: 600;
+  font-stretch: var(--w-snug);
+  line-height: 1.2;
+}
+.t-fine {
+  font-size: var(--s-fine);
+  font-weight: 500;
+  font-stretch: 94%;
+  line-height: 1.35;
+}
+.t-soft {
+  color: var(--fg-2);
+}
+.t-tab {
+  font-variant-numeric: tabular-nums;
+}
+.t-cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- focus: always visible with the keyboard and the pad, quiet with a finger or a mouse ---- */
+.sm :focus {
+  outline: none;
+}
+.sm :focus-visible,
+[data-nav='keys'] .sm :focus,
+[data-nav='pad'] .sm :focus {
+  outline: 0.1875rem solid var(--ring);
+  outline-offset: 0.1875rem;
+  box-shadow: 0 0 0 0.1875rem var(--ring-gap);
+  z-index: 1;
+}
+[data-nav='touch'] .sm :focus,
+[data-nav='mouse'] .sm :focus:not(input) {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ---- scrolling zones ---- */
+.k-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.k-scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.k-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+.k-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- reduced motion: setting of the game or of the device ---- */
+[data-motion='reduced'] {
+  --t1: 1ms;
+  --t2: 1ms;
+  --t3: 1ms;
+}
+[data-motion='reduced'] .sm *,
+[data-motion='reduced'] .sm *::before,
+[data-motion='reduced'] .sm *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}

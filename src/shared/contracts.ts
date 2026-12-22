@@ -49,7 +49,22 @@ export interface Session {
   setTactics(side: Side, tactics: Partial<Tactics>): void;
   requestTimeout(side: Side): void;
   substitute(side: Side, outPid: string, inPid: string): void;
+  /** online only: state of the connection, for the HUD */
+  readonly net?: NetInfo;
   dispose(): void;
+}
+
+/** Connection during an online match. The same object is updated in place. */
+export interface NetInfo {
+  /** round trip in ms: guest = to the host, host = his slowest guest; 0 = not measured yet */
+  ping: number;
+  quality: 'good' | 'fair' | 'poor' | 'lost';
+  /** short French sentence to show above the picture (somebody is still loading, connection lost, host gone...), '' = nothing */
+  notice: string;
+  /** people of the match, same order as config.controllers; here = false: the computer plays for him */
+  people: { name: string; side: Side; here: boolean; ping: number }[];
+  /** the match was stopped before its end (the host left): `result` holds the score and the statistics so far */
+  cut: boolean;
 }
 
 /* ---------------- 3D view ---------------- */
@@ -71,6 +86,12 @@ export interface GameView {
   /** true while a replay or a cinematic is on screen: the loop freezes the session if it can */
   readonly cinematic: boolean;
   skipCinematic(): void;
+  /** optional, before load(): humans of this device, and whether the match can wait for a replay. Without it every controller is taken as local */
+  setSession?(session: Pick<Session, 'localControllers' | 'canPause'>): void;
+  /** optional, once per image after InputManager.poll: the inputs of this device, for steady stick directions and the mark of the receiver */
+  noteInputs?(inputs: readonly PlayerInput[]): void;
+  /** optional: place of the camera in the hall, for AudioEngine.setListener */
+  readonly eye?: readonly [number, number, number];
   /** half body portrait of a player with a shirt, as an image URL (cached) */
   portrait(p: PlayerData, kit: Kit, num: number, keeper: boolean): Promise<string>;
   resize(): void;
@@ -92,10 +113,14 @@ export interface AudioEngine {
   stopMatch(): void;
   ui(sound: UiSound): void;
   music(on: boolean): void;
-  /** last sentence of the commentator, for the captions */
+  /** last sentence of the commentator, for the captions; `until` in the time base of performance.now() (ms); null when there is nothing to show */
   readonly caption: { text: string; until: number } | null;
   /** lowers everything (pause) */
   setPaused(paused: boolean): void;
+  /** optional: place of the camera and floor vector to the right of the screen (GameView.screenRight), for the stereo image; guessed from Settings.camera when never called */
+  setListener?(x: number, z: number, rightX: number, rightZ: number): void;
+  /** optional: a replay or a cinematic starts / ends (short wipe sound, sounds of the court lowered meanwhile) */
+  replay?(on: boolean): void;
 }
 
 /* ---------------- inputs ---------------- */
@@ -119,7 +144,11 @@ export interface InputManager {
   setInMatch(on: boolean): void;
   rumble(device: DeviceId, strength: number, ms: number): void;
   /** text of the control for the hints, e.g. 'K' or 'A / ✕' */
-  label(device: DeviceId, action: 'pass' | 'shoot' | 'feint' | 'sprint' | 'special' | 'jump' | 'tactic' | 'timeout' | 'move' | 'pause'): string;
+  label(device: DeviceId, action: 'pass' | 'shoot' | 'feint' | 'sprint' | 'special' | 'jump' | 'tactic' | 'timeout' | 'move' | 'pause' | 'aim' | 'ok' | 'back'): string;
+  /** optional: device that drives the local player `index` at this moment (a person alone may change device during the match; onDevices calls back) */
+  current?(index: number): DeviceId;
+  /** optional: what the last poll() gave for the local player `index`, read only (hints of the HUD) */
+  last?(index: number): Readonly<PlayerInput>;
 }
 
 /* ---------------- characters ---------------- */
@@ -180,7 +209,14 @@ export interface OnlineTeam {
   tactics?: Partial<Tactics>;
 }
 
-export interface LobbyMember { id: string; name: string; side: Side | null; ready: boolean; host: boolean; ping: number; }
+export interface LobbyMember {
+  id: string; name: string;
+  /** null = watches the match */
+  side: Side | null;
+  ready: boolean; host: boolean; ping: number;
+  /** the connection is lost for the moment, or the page is hidden */
+  away?: boolean;
+}
 
 export interface LobbyState {
   code: string;
@@ -190,6 +226,10 @@ export interface LobbyState {
   setup: OnlineSetup;
   /** message in French when something went wrong */
   error?: string;
+  /** seconds left before the match begins, only during the countdown */
+  countdown?: number;
+  /** how this device is connected */
+  kind?: TransportKind;
 }
 
 export interface Lobby {
@@ -203,6 +243,10 @@ export interface Lobby {
   start(): void;
   /** the match begins: a host session for the host, a client session for the others */
   onStart(cb: (session: Session) => void): () => void;
+  /** guest, while state.phase is 'match' and his own session was closed: goes back into the running match (calls onStart again) */
+  resume?(): void;
+  /** host only: removes somebody from the room */
+  kick?(id: string): void;
   leave(): void;
 }
 
