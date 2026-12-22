@@ -24,12 +24,14 @@ const run = async (tag, name, begin, seconds) => {
     await page.screenshot({ path: `${out}/w-${tag}-end.png` });
     console.log(tag, `${Math.round((Date.now() - t0) / 1000)} s:`, body.slice(0, 420));
     console.log('  buttons:', (await page.locator('button:visible').allInnerTexts()).join(' | ').slice(0, 200));
+    const next = page.getByRole('button', { name: /Continuer/ });
+    if (await next.count()) { await next.click(); await page.waitForTimeout(1500); await page.screenshot({ path: `${out}/w-${tag}-after.png` }); console.log('  after:', (await text(page)).slice(0, 330)); }
   } catch (e) { log.push(String(e).slice(0, 300)); await page.screenshot({ path: `${out}/w-${tag}-end.png` }).catch(() => 0); }
   if (log.length) console.log('!!', tag, [...new Set(log)].slice(0, 4).join('\n'));
 };
 const click = (name) => async (p) => { await p.getByRole('button', { name }).last().click(); };
 await Promise.all([
-  run('comp', /Compétitions/, async (p) => { await p.locator('.m-comp-kind').first().click(); await p.locator('.m-tile').first().click(); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Jouer', exact: true }).click(); }, 85),
+  run('comp', /Compétitions/, async (p) => { await p.locator('.m-comp-kind').first().click(); for (let i = 0; i < 2; i++) await p.getByRole('button', { name: /plus court|précédent|Précédent/ }).last().click().catch(() => 0); await p.locator('.m-tile').first().click(); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Jouer', exact: true }).click(); }, 85),
   run('seven', /Séance de 7/, click(/^Jouer/), 85),
   run('train', /Entraînement/, click(/Commencer/), 60),
 ]);

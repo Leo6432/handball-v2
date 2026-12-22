@@ -82,14 +82,20 @@ export class Outfit {
     for (const { part, start } of this.slots) {
       const g = part.name === 'skin' ? 'skin' : part.name === 'eyes' || part.name === 'mouth' ? 'eyes' : 'cloth';
       if (g !== group) continue;
-      const t = part.tris[level];
+      let t = part.tris[level];
+      // from far the head keeps its middle level: the coarse one deforms the face
+      if (g === 'skin' && level === 2) {
+        const finer = part.tris[1].subarray(0, part.regions[1][0][1] * 3);
+        for (let i = 0; i < finer.length; i++) out.push(start + finer[i]);
+        if (this.kind === 'S') t = t.subarray(part.regions[2][0][1] * 3);
+      }
       if (g !== 'skin' || this.kind === 'S') { for (let i = 0; i < t.length; i++) out.push(start + t[i]); continue; }
       // long sleeves and trousers: only the head, the neck, the hands and the end of the forearms can be seen
       let i = 0;
       const far = (v: number) => part.kit![v * 4 + 3] / this.assets.header.kitQuant > wrist;
       for (const [region, count] of part.regions[level]) {
         for (let k = 0; k < count; k++, i += 3) {
-          if (region === 4 || (region === 2 && !(far(t[i]) && far(t[i + 1]) && far(t[i + 2])))) continue;
+          if (region === 4 || (region === 0 && level === 2) || (region === 2 && !(far(t[i]) && far(t[i + 1]) && far(t[i + 2])))) continue;
           out.push(start + t[i], start + t[i + 1], start + t[i + 2]);
         }
       }

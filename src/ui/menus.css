@@ -2161,3 +2161,4 @@
   .m-team-tools .k-btn-text { display: none; }
 }
 .m-press, .m-legal { pointer-events: none; }
+@media (max-width: 700px) and (orientation: portrait) { .m-match .m-middle { left: calc(100% - 3.5rem); } }

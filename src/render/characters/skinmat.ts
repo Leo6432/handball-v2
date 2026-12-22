@@ -38,6 +38,7 @@ uniform vec4 uScalp;   // amount, hairline moved up (m), softness (m), density o
 uniform vec2 uFade;    // bind height where the shaved sides begin and end
 uniform vec4 uBeard;   // amount, line moved (m), softness (m), length look
 uniform vec4 uBrowWin;
+uniform vec2 uHeadEnd; // the head has the first corner of the texture
 uniform vec3 uBrow;    // column, row, amount
 uniform float uTape;
 float gThin, gGloss, gWet;
@@ -60,7 +61,8 @@ vec3 skinAlbedo( const in vec2 st, const in vec4 masks, const in vec3 bind, cons
   float scalp = smoothstep( -uScalp.z, uScalp.z, line ) * uScalp.x * mix( uScalp.w, 1.0, smoothstep( uFade.x, uFade.y, bind.y ) );
   float edgeLine = ( masks.g - 0.5 ) * 0.05 + uBeard.y + ( grain - 0.5 ) * 0.005;
   float beard = smoothstep( -uBeard.z, uBeard.z, edgeLine ) * uBeard.x;
-  float roots = max( scalp, beard );
+  // the masks are neutral outside of the head
+  float roots = max( scalp, beard ) * step( st.x, uHeadEnd.x ) * step( st.y, uHeadEnd.y );
   c = mix( c, mix( uHair * 0.62, c * 0.55 + uHair * 0.10, 0.35 * ( 1.0 - roots ) ), roots * mix( 0.62, 1.0, max( grain, roots * roots ) ) );
   // brows
   vec2 q = ( st - uBrowWin.xy ) / ( uBrowWin.zw - uBrowWin.xy );
@@ -124,7 +126,7 @@ export function skinUniforms(s: SkinShared, l: Appearance): Uniforms {
     uMeanL: { value: mean(header.skin.meanLight) }, uMeanD: { value: mean(header.skin.meanDark) }, uTone: { value: skinTone(l) }, uHair: { value: hairColor(l) },
     uMix: { value: THREE.MathUtils.smoothstep(l.skin, 1.9, 5.2) }, uFlush: { value: 0.35 }, uSweat: { value: 0 }, uFreckles: { value: l.freckles }, uCloseUp: { value: 1 },
     uScalp: { value: new THREE.Vector4(0, 0, 0.006, 1) }, uFade: { value: new THREE.Vector2(0, 0.01) }, uBeard: { value: new THREE.Vector4(0, 0, 0.006, 0) },
-    uBrowWin: { value: new THREE.Vector4(x0 / 2048, y0 / 1024, x1 / 2048, y1 / 1024) }, uBrow: { value: new THREE.Vector3(l.brow % 2, Math.floor(l.brow / 2), 0.8) }, uTape: { value: l.gear.tape },
+    uHeadEnd: { value: new THREE.Vector2(header.skin.headBox[2] / 2048, header.skin.headBox[3] / 1024) }, uBrowWin: { value: new THREE.Vector4(x0 / 2048, y0 / 1024, x1 / 2048, y1 / 1024) }, uBrow: { value: new THREE.Vector3(l.brow % 2, Math.floor(l.brow / 2), 0.8) }, uTape: { value: l.gear.tape },
   };
 }
 
