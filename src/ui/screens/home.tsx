@@ -206,6 +206,7 @@ export function Home() {
         <div class="m-ball" ref={ball} aria-hidden="true"><span><Ball size="100%" /></span></div>
       </nav>
       <p class="m-press t-head" aria-hidden={isOpen}>{mode === 'touch' ? 'Touchez l’écran pour jouer' : 'Appuyez sur une touche'}</p>
+      {!isOpen && <p class="m-legal">Jeu de fan non officiel, sans lien avec les clubs, les ligues ou les joueurs. Notes calculées à partir de statistiques publiques.</p>}
       {isOpen && <div class="m-home-hints"><Hints items={[['move', 'Faire circuler le ballon'], ['ok', 'Tirer']]} /></div>}
     </FocusScope>
   );

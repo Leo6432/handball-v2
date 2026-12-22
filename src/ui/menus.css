@@ -2099,3 +2099,5 @@
     height: 34vh;
   }
 }
+
+.m-legal { position: absolute; left: var(--pad-l); right: var(--pad-r); bottom: calc(var(--pad-b) * 0.4); margin: 0; text-align: center; font-size: var(--s-fine); color: var(--fg-3); }
