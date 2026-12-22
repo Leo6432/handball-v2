@@ -223,6 +223,10 @@ export interface PlayRequest {
   devices: DeviceId[];
   /** online match: the session is already created by the lobby */
   session?: Session;
+  /** the menus draw the loading screen (above everything): progress 0..1 with a French label */
+  onProgress?(ratio: number, label: string): void;
+  /** the first images are drawn: the loading screen may disappear */
+  onReady?(): void;
 }
 
 export interface AppServices {

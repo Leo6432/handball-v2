@@ -1,0 +1,9 @@
+/* page skeleton: the menus (#app) and, above them during a match, the stage (#stage) with the picture and the HUD */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1f2b; overscroll-behavior: none; }
+#app { position: fixed; inset: 0; overflow: hidden; }
+#stage { position: fixed; inset: 0; visibility: hidden; background: #05090d; touch-action: none; user-select: none; -webkit-user-select: none; }
+#stage.playing { visibility: visible; }
+.in-match #app { visibility: hidden; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { position: absolute; inset: 0; overflow: hidden; }
+.boot-error { color: #fff; font: 18px/1.5 system-ui, sans-serif; max-width: 32em; margin: 30vh auto 0; padding: 0 24px; text-align: center; }
