@@ -56,7 +56,7 @@ Les essais dans un vrai navigateur sont dans `tests/e2e/` (jeu construit, servi 
 ### Mettre en ligne avec GitHub Pages
 
 1. Dans le dépôt : *Settings > Pages > Source : GitHub Actions*.
-2. Dans *Actions*, lancer le flux « pages ».
+2. Dans *Actions*, lancer « Publier le jeu » (le fichier du flux doit être sur la branche principale).
 
 Le jeu en ligne passe alors directement d'un navigateur à l'autre (WebRTC).
 
