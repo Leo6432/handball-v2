@@ -18,7 +18,7 @@ export interface Ear { x: number; z: number; /** unit vector to the right of the
 export function guessEar(mode: CameraMode, f: FrameState, out: Ear): Ear {
   const b = f.ball;
   if (mode === 'behind' || mode === 'player') {
-    const dir = f.possession >= 0 ? f.teams[f.possession].dir : 1;
+    const dir = f.possession === -1 ? 1 : f.teams[f.possession].dir;
     out.x = b.x - dir * 9; out.z = b.z; out.rx = 0; out.rz = dir; out.near = 7;
   } else {
     out.x = clamp(b.x * 0.8, -14, 14); out.z = mode === 'tvClose' ? 13 : 17; out.rx = 1; out.rz = 0; out.near = mode === 'tvClose' ? 10 : 14;

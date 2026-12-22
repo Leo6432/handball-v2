@@ -906,6 +906,7 @@ NAMES = {
     "milos-mocevic": ("Miloš", "Močević"),
     "hanser-michel-rodriguez": ("Hanser Michel", "Rodríguez"),
     "tomas-simoes-valente-estevao-van-zeller": ("Tomás", "Van-Zeller"),
+    "andre-filipe-garcias-jose": ("André", "José"),  # as in the club roster of sofascore.com (same post, age and height)
 }
 
 # Captains named by the squad tables of fr.wikipedia and still at the club.
