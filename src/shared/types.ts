@@ -413,6 +413,9 @@ export interface FrameState {
   aim: ([number, number] | null)[];
   /** place of the restart (free throw, throw-in...) or null */
   spot: { x: number; z: number } | null;
+  /** hidden toy cannon: players who carry one, heat 1 = has just thrown .. 0 = loaded; and its foam balls. Always empty online */
+  cannons: { slot: number; heat: number }[];
+  shells: { id: number; x: number; y: number; z: number }[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -436,7 +439,7 @@ export type EventType =
   | 'block'          // pid = blocker, other = shooter
   | 'net'            // ball touches the net, x y z = point, value = speed
   | 'steal'
-  | 'turnover'       // data: 'steps' | 'time' | 'dribble' | 'area' | 'charge' | 'passive' | 'out' | 'pass'
+  | 'turnover'       // data: 'steps' | 'time' | 'dribble' | 'area' | 'keeper' (pass to the goalkeeper in his area) | 'charge' | 'passive' | 'out' | 'pass'
   | 'contact'        // body contact, value = strength
   | 'foul'           // pid = defender, other = victim
   | 'freeThrow'
@@ -450,6 +453,7 @@ export type EventType =
   | 'passiveOn'
   | 'passiveOff'
   | 'step'           // foot plant worth a sound (stop, jump, landing), value = strength
+  | 'cannon'         // hidden toy cannon: throw, x y z = mouth
   | 'buzzer'         // end of a period
   | 'end';           // end of the match
 
@@ -567,6 +571,9 @@ export interface IMatch {
   requestTimeout(side: Side): void;
   /** changes made in the pause menu; applied at once when the ball is dead, otherwise at the next stoppage */
   substitute(side: Side, outPid: string, inPid: string): void;
+  /** hidden toy cannon of the controller `index`: takes or puts away (answer: he has it now), throws */
+  toggleCannon?(index: number): boolean;
+  fireCannon?(index: number): boolean;
   /** gives a side (or a controller) back to the AI, or to a human (online: a player leaves or joins) */
   setControllers(controllers: Controller[]): void;
 }

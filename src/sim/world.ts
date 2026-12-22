@@ -7,9 +7,11 @@
  * Units: metres, seconds, radians, kilograms. Axes: src/shared/constants.ts. `time` is real time, `clock` is the match
  * clock (30 minutes a half whatever the real duration).
  */
+import type { Shell } from './cannon';
 import type { Series } from './series';
 import type { Act } from '../shared/actions';
-import { DT } from '../shared/constants';
+import { COURT, DT } from '../shared/constants';
+import { goalDistance } from '../shared/court';
 import type { Rng } from '../shared/rng';
 import type { TeamPlan } from './ai/plan';
 import type {
@@ -507,6 +509,9 @@ export interface Pilot {
   passing: number;
   /** without the ball in attack: asks for it */
   calls: boolean;
+  /** hidden toy cannon (cannon.ts): on his shoulder, World.time of the last throw */
+  cannon: boolean;
+  firedAt: number;
 }
 
 /** What a goalkeeper has read of the shot in progress (keeper.ts). */
@@ -531,6 +536,8 @@ export interface KeeperMind {
 }
 
 export interface World {
+  /** foam balls of the hidden toy cannon */
+  shells: Shell[];
   readonly config: MatchConfig;
   readonly rng: Rng;
   tick: number;
@@ -595,6 +602,11 @@ export function emit(w: World, type: EventType, fields: EventFields): void {
 }
 
 export const isKeeper = (a: Athlete) => a.index === 0;
+/** in the goal area that he defends, or just behind its goal line */
+export function inOwnArea(w: World, a: Athlete): boolean {
+  const end = -w.teams[a.side].dir;
+  return a.x * end > COURT.halfLength - COURT.goalArea - 1 && goalDistance(Math.min(a.x * end, COURT.halfLength) * end, a.z, end) < COURT.goalArea;
+}
 /** on the court and taking part in the game */
 export const plays = (a: Athlete) => a.on && !a.out;
 export const holderOf = (w: World): Athlete | null => (w.ball.owner < 0 ? null : w.athletes[w.ball.owner]);
@@ -792,6 +804,9 @@ export const TUNING = {
     spinSpeed: 13.5,
     /** rad/s: usual backspin, and turn of a spin shot */
     back: 32,
+    /** hidden toy cannon: km/h, and error at the goal for each metre of distance */
+    cannon: 168,
+    cannonError: 0.008,
     spinRate: 125,
     /** error at the goal (1 sigma, m) = (a + b * distance) * lerp(c, d, quality) */
     error: [0.085, 0.021],

@@ -9,17 +9,17 @@ import { bestPass, chooseAim, shotFor } from './ai/carrier';
 import { runToBall } from './ai/chase';
 import { passRisk } from './sense';
 import { seriesKeeper, seriesSlot } from './series';
-import { TUNING, first, holderOf, isKeeper, plays } from './world';
+import { TUNING, first, holderOf, inOwnArea, isKeeper, plays } from './world';
 import type { Athlete, PassRequest, Pilot, World } from './world';
 
 const PLAYS: readonly AttackPlay[] = ['auto', 'circulation', 'croise', 'ecran', 'rentree', 'isolation', 'kempa'];
 const SYSTEMS: readonly DefenceSystem[] = ['6-0', '5-1', '3-2-1', '4-2', 'man'];
 
 /** a throw that the human does not make is made by the brain after this time, s */
-const THROW_PATIENCE = 4;
+const THROW_PATIENCE = 4, KEEPER_PATIENCE = 8;
 
 export const createPilot = (controller: Controller): Pilot => ({
-  controller, slot: -1, btn: 0, loading: -1, charge: 0, aim: null, switchedAt: 0, passing: -1, calls: false,
+  controller, slot: -1, btn: 0, loading: -1, charge: 0, aim: null, switchedAt: 0, passing: -1, calls: false, cannon: false, firedAt: -9,
 });
 
 /** Called when the controllers change: the athletes go back to the brain first. */
@@ -45,9 +45,9 @@ export function updateHumans(w: World, inputs: readonly PlayerInput[]): void {
 export function humanDrives(w: World, a: Athlete): boolean {
   if (a.human < 0 || a.out) return false;
   if (w.series && (w.series.done || isKeeper(a))) return seriesKeeper(w, a) && (w.live || w.phase === Phase.SevenMetre);
-  if (w.live) return !isKeeper(a) || w.pilots[a.human].controller.manualKeeper === true;
+  if (w.live) return !isKeeper(a) || w.ball.owner === a.slot || w.pilots[a.human].controller.manualKeeper === true;
   const r = w.restart;
-  return r !== null && r.ready && r.taker === a.slot && w.time - r.readyAt < THROW_PATIENCE && w.phase !== Phase.Goal;
+  return r !== null && r.ready && r.taker === a.slot && w.time - r.readyAt < (r.kind === 'goalThrow' ? KEEPER_PATIENCE : THROW_PATIENCE) && w.phase !== Phase.Goal;
 }
 
 /* ------------------------------------------------------------------ */
@@ -115,6 +115,7 @@ function act(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
   p.calls = false;
   if (f && f.to === a.slot && p.controller.assist > 0) { runToBall(w, a); return; } // the pass is on its way to him
   if (w.phase === Phase.SevenMetre && w.restart?.taker === a.slot) { sevenMetre(w, a, p, input); return; }
+  if (!w.live) { input = { ...input, btn: input.btn & ~(Btn.Jump | Btn.Sprint | (isKeeper(a) ? Btn.Feint : 0)) }; i.dribble = false; } // his throw: no jump, no dribble, and move.ts keeps him at his place
   i.mx = input.mx; i.mz = input.mz;
   i.sprint = (input.btn & Btn.Sprint) !== 0 && stick > 0.3;
   a.mind.x = a.x + input.mx * 6; a.mind.z = a.z + input.mz * 6;
@@ -142,7 +143,7 @@ function withBall(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
   // shot: the gesture starts with the button, the ball leaves with its release
   if (pressed(p, input, Btn.Shoot)) {
     p.loading = 0;
-    const r = w.phase === Phase.SevenMetre ? { ...shotFor(w, a), act: Act.Shot7m, lob: false, spin: undefined, bounce: false } : shotFor(w, a);
+    const r = w.phase === Phase.SevenMetre ? { ...shotFor(w, a), act: Act.Shot7m, lob: false, spin: undefined, bounce: false } : w.live ? shotFor(w, a) : { ...shotFor(w, a), act: Act.ShotStand };
     if (input.btn & Btn.Special) { r.lob = true; r.spin = undefined; r.y = 1.6; } else { r.lob = false; r.spin = undefined; }
     i.act = { ...r, hold: true };
   }
@@ -203,7 +204,7 @@ function choosePass(w: World, a: Athlete, input: PlayerInput, long: boolean, bou
   const yaw = stick < 0.3 ? a.yaw : Math.atan2(input.mz, input.mx);
   for (let s = first(a.side); s < first(a.side) + 7; s++) {
     const r = w.athletes[s];
-    if (r === a || !plays(r)) continue;
+    if (r === a || !plays(r) || (isKeeper(r) && inOwnArea(w, r))) continue; // the rules forbid the pass to the goalkeeper in his area
     const dx = r.x - a.x, dz = r.z - a.z, d = Math.hypot(dx, dz), off = Math.abs(angleDiff(yaw, Math.atan2(dz, dx)));
     if (d < 1 || off > 1.2) continue;
     const v = -off * 2.2 - Math.abs(d - (long ? 16 : 6)) * 0.05 - passRisk(w, a, 0.18, 1.75, r.x, 1.4, r.z, 14) * 0.5;

@@ -20,6 +20,9 @@ const HALF_AFTER = 2.2, END_AFTER = 4.2;
 /** after this time the director shows the scorer: the helps drawn at the feet of the athletes have no place there */
 const GOAL_CLOSE_UP = 0.9, GOAL_BACK = 3.1;
 
+/** the toy cannon: same letter on every keyboard, out of the way of the other keys */
+const CANNON_KEYS: Record<string, DeviceId> = { KeyC: 'keyboard1', KeyN: 'keyboard2' };
+
 export class HudModel {
   readonly state: HudState = createHudState();
   readonly panel: Signal<PanelName | null> = signal<PanelName | null>(null);
@@ -58,6 +61,12 @@ export class HudModel {
     const blur = () => this.interrupt('');
     document.addEventListener('visibilitychange', away);
     window.addEventListener('blur', blur);
+    const key = (e: KeyboardEvent) => {
+      const device = CANNON_KEYS[e.code];
+      if (device && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && this.inMatch) this.fireCannon(this.playerOf(device));
+    };
+    window.addEventListener('keydown', key);
+    this.stops.push(() => window.removeEventListener('keydown', key));
     this.stops.push(() => { document.removeEventListener('visibilitychange', away); window.removeEventListener('blur', blur); });
   }
 
@@ -209,6 +218,29 @@ export class HudModel {
     if (frame.phase === Phase.Timeout) return;
     const left = frame.teams[side].timeoutsLeft;
     this.reader.tell('clock', 'Temps mort', left > 0 ? 'Accordé au prochain arrêt, avec le ballon' : 'Il n’en reste plus', side);
+  }
+
+  /** alone, any device throws with the first key */
+  private playerOf(device: DeviceId): number {
+    const { length } = this.ctx.session.localControllers;
+    if (length === 1) return device === 'keyboard1' ? 0 : -1;
+    for (let i = 0; i < length; i++) if (this.device(i) === device) return i;
+    return -1;
+  }
+
+  /** hidden button of the clock: everybody on this device takes his cannon, or puts it away. Not online: it would not be fair */
+  toggleCannon(): void {
+    const { session } = this.ctx, count = session.localControllers.length;
+    if (!session.toggleCannon || !count) return;
+    let on = false;
+    for (let i = 0; i < count; i++) on = session.toggleCannon(i);
+    this.state.cannon.value = on;
+    const how = this.touch.value ? 'Bouton Canon pour tirer' : count > 1 ? 'Tirer : touche C, ou N pour le joueur 2' : 'Touche C pour tirer';
+    this.reader.tell('bolt', 'Canon à ballons', on ? how.replace(' :', '\u00a0:') : 'Rangé');
+  }
+
+  fireCannon(index: number): void {
+    if (this.state.cannon.value && index >= 0) this.ctx.session.fireCannon?.(index);
   }
 
   quit(): void { this.ctx.onQuit(); }

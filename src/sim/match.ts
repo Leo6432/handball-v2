@@ -18,6 +18,7 @@ import { updateActions } from './actions';
 import { think } from './ai/brain';
 import { createPlan } from './ai/plan';
 import { createPath, stepBall } from './ball';
+import { cannonHeat, fireCannon, toggleCannon, updateCannon } from './cannon';
 import { updateDuels } from './duel';
 import { judge, kickOff, startMatch, updateFlow } from './flow';
 import { carryBall, prepareHands, touchBodies } from './hands';
@@ -64,6 +65,7 @@ export class Match implements IMatch {
     carryBall(w, DT);
     if (w.ball.owner < 0) stepBall(w, DT, touchBodies);
     updateDuels(w, DT);
+    if (w.shells.length) updateCannon(w, DT);
     judge(w);
     updateReferees(w, DT);
     updateStats(w);
@@ -91,6 +93,10 @@ export class Match implements IMatch {
   requestTimeout(side: Side): void { this.world.teams[side].timeoutWanted = true; }
 
   substitute(side: Side, outPid: string, inPid: string): void { this.world.teams[side].subs.push({ out: outPid, in: inPid }); }
+
+  toggleCannon(index: number): boolean { return toggleCannon(this.world, index); }
+
+  fireCannon(index: number): boolean { return fireCannon(this.world, index); }
 
   setControllers(controllers: Controller[]): void {
     this.config.controllers = controllers;
@@ -120,7 +126,7 @@ function createWorld(config: MatchConfig): World {
     referees: [createReferee(-1), createReferee(1)],
     pilots: [], plans: [createPlan(), createPlan()], events: [], counted: 0,
     stats: createStats(teams.map((t) => ({ side: t.side, pids: t.members.map((m) => m.pid) }))),
-    result: null, series: null, frame: createFrame(),
+    result: null, series: null, shells: [], frame: createFrame(),
   };
   setPilots(w, config.controllers);
   setLevels(w);
@@ -197,6 +203,8 @@ function exportFrame(w: World): void {
   const n = w.pilots.length;
   if (f.controlled.length !== n) { f.controlled = new Array(n).fill(-1); f.charge = new Array(n).fill(0); f.aim = new Array(n).fill(null); }
   for (let i = 0; i < n; i++) { f.controlled[i] = w.pilots[i].slot; f.charge[i] = w.pilots[i].charge; f.aim[i] = w.pilots[i].aim; }
+  if (f.cannons.length || w.pilots.some((p) => p.cannon)) f.cannons = w.pilots.filter((p) => p.cannon && p.slot >= 0).map((p) => ({ slot: p.slot, heat: cannonHeat(w, p) }));
+  if (f.shells.length || w.shells.length) f.shells = w.shells.map(({ id, x, y, z }) => ({ id, x, y, z }));
   const r = w.restart;
   if (!r) f.spot = null;
   else if (!f.spot) f.spot = { x: r.x, z: r.z };

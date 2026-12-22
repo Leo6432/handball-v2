@@ -200,7 +200,12 @@ export function releaseShot(w: World, a: Athlete, req: ShotRequest): void {
     solveLaunch(hand.x, hand.y, hand.z, goalX, y, z, kmh / 3.6, spin.x, 0, spin.z, launch);
   }
   kmh = Math.hypot(launch.vx, launch.vy, launch.vz) * 3.6;
+  launchShot(w, a, req, info, goalX, y, z, kmh);
+}
 
+/** the ball leaves `hand` with `launch` and `spin`: a shot for everybody, the goalkeeper and the statistics included */
+function launchShot(w: World, a: Athlete, req: ShotRequest, info: ShotDetail['info'], goalX: number, y: number, z: number, kmh: number): void {
+  const end = w.teams[a.side].dir;
   const f = throwBall(w, a, 'shot', req.act, -1, goalX, y, z, launch.time);
   f.bounce = !!(req.bounce || req.spin);
   const goalkeeper = w.athletes[first(other(a.side))];
@@ -213,6 +218,20 @@ export function releaseShot(w: World, a: Athlete, req: ShotRequest): void {
   a.tx = goalX; a.ty = req.y; a.tz = req.z;
   emit(w, 'shot', { side: a.side, pid: a.member.pid, x: hand.x, y: hand.y, z: hand.z, value: kmh, data: info });
   ballThrown(w, f);
+}
+
+/** Hidden toy cannon (cannon.ts): the ball leaves from the shoulder, straight and very fast. */
+export function releaseCannon(w: World, a: Athlete, mouth: readonly [number, number, number], z: number, y: number): void {
+  const T = TUNING.shot, end = w.teams[a.side].dir, goalX = COURT.halfLength * end;
+  bodyPoint(a, mouth, hand);
+  clearHand(w, a, hand);
+  const req: ShotRequest = { k: 'shot', act: Act.ShotStand, z, y, power: 1 }, info = shotInfo(w, a, req);
+  const distance = Math.hypot(goalX - hand.x, z - hand.z), sigma = T.cannonError * distance;
+  const atZ = z + w.rng.gauss() * sigma, atY = Math.max(BALL.radius, y + w.rng.gauss() * sigma);
+  spin.x = -((atZ - hand.z) / distance) * T.back; spin.y = 0; spin.z = ((goalX - hand.x) / distance) * T.back;
+  solveLaunch(hand.x, hand.y, hand.z, goalX, atY, atZ, T.cannon / 3.6, spin.x, 0, spin.z, launch);
+  emit(w, 'cannon', { side: a.side, pid: a.member.pid, x: hand.x, y: hand.y, z: hand.z });
+  launchShot(w, a, req, info, goalX, atY, atZ, Math.hypot(launch.vx, launch.vy, launch.vz) * 3.6);
 }
 
 /** a lob goes over the goalkeeper and falls under the bar: the flight time gives the height of the arc */

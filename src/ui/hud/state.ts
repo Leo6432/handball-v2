@@ -36,6 +36,8 @@ export interface HudState {
   practice: Signal<{ tries: number; good: number }>;
   banner: Signal<Banner | null>;
   note: Signal<Note | null>;
+  /** the hidden toy cannon is out */
+  cannon: Signal<boolean>;
   caption: Signal<string>;
   scene: Signal<Scene>;
   /** presentation: 0 = the match, 1 and 2 = the two teams */
@@ -52,7 +54,7 @@ export function createHudState(): HudState {
   return {
     score: [signal(0), signal(0)], clock: signal('00:00'), period: signal(1), stopped: signal(true), possession: signal<Side | -1>(-1),
     timeouts: [signal(3), signal(3)], passive: signal(-1), suspensions: signal<readonly Suspension[]>([]),
-    series: signal<readonly [readonly Throw[], readonly Throw[]]>([[], []]), practice: signal({ tries: 0, good: 0 }), banner: signal<Banner | null>(null), note: signal<Note | null>(null),
+    series: signal<readonly [readonly Throw[], readonly Throw[]]>([[], []]), practice: signal({ tries: 0, good: 0 }), banner: signal<Banner | null>(null), note: signal<Note | null>(null), cannon: signal(false),
     caption: signal(''), scene: signal<Scene>('intro'), entrance: signal<0 | 1 | 2>(0), timeoutLeft: signal(60), timeoutSide: signal<Side | -1>(-1), hints: signal<readonly HintLine[]>([]), net: signal<{ quality: NetInfo['quality']; ping: number; notice: string } | null>(null),
   };
 }

@@ -15,6 +15,7 @@ import type { FrameState, Kit, MatchConfig, MatchEvent, PlayerData, PlayerInput 
 import type { AnimatorFactory, Arena, ArenaConfig, CharacterFactory, PostFx } from './types';
 import { BallView } from './view/ball';
 import { GameCamera } from './view/cameras';
+import { CannonView } from './view/cannon';
 import type { LocalPlayer } from './view/cameras';
 import { Director } from './view/director';
 import { copyPose, createPose } from './view/framing';
@@ -84,6 +85,7 @@ class View implements GameView {
   private people: People | null = null;
   private arena: Arena | null = null;
   private ball: BallView | null = null;
+  private cannon: CannonView | null = null;
   private lamps: { light: THREE.Light; full: number }[] = [];
   private dimmed = 0;
 
@@ -159,6 +161,8 @@ class View implements GameView {
     await people.build(cfg, { bench: arena.benchSeats, coach: arena.coachSpots }, (r) => onProgress(0.55 + r * 0.33, 'Préparation des joueurs'));
     this.ball = new BallView();
     this.scene.add(this.ball.group);
+    this.cannon = new CannonView();
+    this.scene.add(this.cannon.group);
 
     this.gameCamera.noteSticks(null); this.markers.sticks = null;
     this.governor.reset(this.quality);
@@ -203,6 +207,7 @@ class View implements GameView {
   private release(): void {
     this.people?.dispose(); this.people = null;
     this.ball?.dispose(); this.ball = null;
+    this.cannon?.dispose(); this.cannon = null;
     if (this.arena) { this.scene.remove(this.arena.group); this.arena.dispose(); this.arena = null; }
     this.scene.environment = null; this.scene.environmentIntensity = 1;
     this.lamps = [];
@@ -226,6 +231,7 @@ class View implements GameView {
     copyPose(shown.pose ?? game, this.pose);
     this.applyPose();
     ball.update(shown.frame, people, shown.dt, SHUTTER * shown.speed, camera.position, !shown.replay);
+    this.cannon?.update(shown.frame, people);
     people.show(camera, this.height * this.ratio, shown.cut);
 
     const p = ball.position, v = ball.velocity;

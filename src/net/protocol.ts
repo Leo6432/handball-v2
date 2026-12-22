@@ -38,7 +38,7 @@ export const MAX_SAMPLES = 15;
 const EVENT_TYPES = [
   'whistle', 'phase', 'throwOff', 'pass', 'catch', 'fumble', 'bounce', 'dribble', 'shot', 'goal', 'save', 'frame', 'miss', 'block', 'net',
   'steal', 'turnover', 'contact', 'foul', 'freeThrow', 'sevenMetre', 'yellow', 'twoMin', 'red', 'back', 'timeout', 'sub', 'passiveOn',
-  'passiveOff', 'step', 'buzzer', 'end',
+  'passiveOff', 'step', 'buzzer', 'end', 'cannon',
 ] as const satisfies readonly EventType[];
 const DEFENCES = ['6-0', '5-1', '3-2-1', '4-2', 'man'] as const satisfies readonly DefenceSystem[];
 const PLAYS = ['auto', 'circulation', 'croise', 'ecran', 'rentree', 'isolation', 'kempa'] as const satisfies readonly AttackPlay[];
@@ -54,7 +54,7 @@ void complete;
 const WORDS = [
   'start', 'stop', 'double', 'post', 'bar', 'steps', 'time', 'dribble', 'area', 'charge', 'passive', 'out', 'pass', 'aile', 'six', 'neuf',
   'sept', 'contre', 'loin', 'zone', 'act', 'xg', 'lob', 'spin', 'emptyGoal', 'count', 'assist', 'score', 'hold', 'shot', 'reason', 'pid',
-  'side', 'kind', 'left', 'num',
+  'side', 'kind', 'left', 'num', 'keeper',
 ];
 const WORD_INDEX = new Map(WORDS.map((w, i) => [w, i]));
 

@@ -18,7 +18,7 @@ import { gesture } from './referees';
 import { startSeries, throwOver, updateSeries } from './series';
 import { refreshSkills } from './skills';
 import { buildResult } from './stats';
-import { TUNING, clockStep, emit, first, holderOf, isKeeper, plays } from './world';
+import { TUNING, clockStep, emit, first, holderOf, inOwnArea, isKeeper, plays } from './world';
 import type { Athlete, Flight, Member, Restart, RestartKind, ShotOutcome, World } from './world';
 import { shotChance } from './xg';
 
@@ -248,7 +248,7 @@ function prepareRestart(w: World): void {
 function inPlace(w: World, r: Restart, t: Athlete): boolean {
   if (r.kind === 'goalThrow') return Math.abs(t.x) < COURT.halfLength - 0.3 && inGoalArea(t.x, t.z, -w.teams[r.side].dir);
   if (r.kind === 'sevenMetre' && w.phaseT < T.patience + 4) return Math.hypot(t.x - r.x, t.z - r.z) < 0.35 && Math.hypot(t.vx, t.vz) < 0.25; // both feet still
-  const near = r.kind === 'throwOff' ? 1.4 : w.phaseT < T.patience ? 0.45 : 3;
+  const near = r.kind === 'throwOff' ? 1.1 : w.phaseT < T.patience ? 0.45 : 3;
   return Math.hypot(t.x - r.x, t.z - r.z) < near;
 }
 
@@ -346,7 +346,9 @@ export function ballCaught(w: World, a: Athlete, f: Flight | null, touched: numb
     startAttack(w, a.side, true);
   }
   k.holder = a.slot;
-  if (isKeeper(a) && inGoalArea(a.x, a.z, -w.teams[a.side].dir)) award(w, 'goalThrow', a.side, a.x, a.z);
+  if (!isKeeper(a) || !inOwnArea(w, a)) return;
+  if (w.live && f?.kind === 'pass' && f.side === a.side && f.from !== a.slot && (touched < 0 || w.athletes[touched].side === a.side)) fault(w, a, 'keeper'); // pass of a team mate into the area
+  else award(w, 'goalThrow', a.side, a.x, a.z);
 }
 
 /** A shot does not fly to the goal any more: block, save, frame. */
@@ -413,8 +415,7 @@ function settleFlight(w: World): void {
 function watchHolder(w: World): void {
   const a = holderOf(w);
   if (!a) return;
-  const own = -w.teams[a.side].dir;
-  if (isKeeper(a) && inGoalArea(a.x, a.z, own)) return;
+  if (isKeeper(a) && inOwnArea(w, a)) { award(w, 'goalThrow', a.side, a.x, a.z); return; } // his area: the match goes on with his throw
   const kind = a.human >= 0 && !w.config.strictHandling ? 1 : 0; // more patient with a human
   const steps = a.steps + a.stride / stepLength(Math.hypot(a.vx, a.vz));
   if (a.dribble !== 1 && steps > RULES.steps + 1 + T.stepsTolerance + kind && !a.air) { fault(w, a, 'steps'); return; }
@@ -440,7 +441,7 @@ function carriedOut(w: World, a: Athlete): boolean {
 }
 
 /** Technical fault of an attacker: the ball goes to the other team. */
-export function fault(w: World, a: Athlete, reason: 'steps' | 'time' | 'area' | 'charge' | 'passive' | 'dribble'): void {
+export function fault(w: World, a: Athlete, reason: 'steps' | 'time' | 'area' | 'charge' | 'passive' | 'dribble' | 'keeper'): void {
   const side = other(a.side), end = a.x >= 0 ? 1 : -1;
   emit(w, 'whistle', { side, data: 'stop', x: a.x, z: a.z });
   emit(w, 'turnover', { side: a.side, pid: a.member.pid, x: a.x, z: a.z, data: reason });
@@ -448,7 +449,13 @@ export function fault(w: World, a: Athlete, reason: 'steps' | 'time' | 'area' | 
   gesture(w, Act.RefDirection, w.teams[side].dir);
   const x = clamp(a.x, -COURT.halfLength + 0.5, COURT.halfLength - 0.5), z = clamp(a.z, -COURT.halfWidth + 0.5, COURT.halfWidth - 0.5);
   if (inGoalArea(x, z, end) && end === w.teams[a.side].dir) award(w, 'goalThrow', side, x, z);
-  else { award(w, 'freeThrow', side, x, z); emit(w, 'freeThrow', { side, x, z }); }
+  else {
+    spot.x = x; spot.z = z;
+    if (end !== w.teams[a.side].dir) pushOutOfArea(x, z, end, COURT.freeThrow - COURT.goalArea + 0.25, spot); // in front of the goal: from the free throw line
+    const at = clamp(spot.z, -COURT.halfWidth + 0.4, COURT.halfWidth - 0.4);
+    award(w, 'freeThrow', side, spot.x, at);
+    emit(w, 'freeThrow', { side, x: spot.x, z: at });
+  }
 }
 
 /** Foul on the carrier of the ball (duel.ts). severity 0 = normal hold .. 1 = dangerous. */

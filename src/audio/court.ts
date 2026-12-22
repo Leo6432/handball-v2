@@ -75,6 +75,7 @@ export class CourtSounds {
         case 'fumble': this.play('catch', x, z, { gain: 1, rate: 1.12 }); break;
         case 'steal': this.play('block', x, z, { gain: -5, rate: 1.15 }); break;
         case 'shot': this.play('shot', x, z, { gain: clamp((v - 95) * 0.09, -5, 3), rate: lerp(0.92, 1.06, clamp01((v - 60) / 60)) }); break;
+        case 'cannon': this.play('contact', x, z, { gain: 5, rate: 0.62, spread: 0.04, wet: 0.6 }); this.play('shot', x, z, { gain: 3, rate: 0.7 }); break;
         case 'net': this.play('net', x, z, { gain: clamp(20 * Math.log10(Math.max(0.5, v) / 24), -14, 3), rate: lerp(0.9, 1.06, clamp01(v / 30)) }); break;
         case 'frame': this.play(e.data === 'bar' ? 'bar' : 'post', x, z, { gain: clamp(20 * Math.log10(Math.max(2, v) / 24), -13, 2), spread: 0.02, wet: 0.9, family: 'post' }); break;
         case 'save': {

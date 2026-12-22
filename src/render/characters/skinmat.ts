@@ -85,7 +85,7 @@ export const SKIN_DIRECT = /* glsl */`
   // light spreads under the skin: the red part goes further than the blue one, so the terminator is soft and warm
   vec3 w = vec3( 0.34, 0.15, 0.10 );
   vec3 dif = clamp( ( vec3( ndl ) + w ) / ( ( 1.0 + w ) * ( 1.0 + w ) ), 0.0, 1.0 );
-  dif += gThin * clamp( 0.30 - 0.70 * ndl, 0.0, 1.0 ) * vec3( 0.75, 0.13, 0.06 );
+  dif += gThin * clamp( 0.30 - 0.70 * ndl, 0.0, 1.0 ) * vec3( 0.15, 0.07, 0.045 );
   reflectedLight.directDiffuse += directLight.color * dif * BRDF_Lambert( material.diffuseContribution );
   float nl = clamp( ndl, 0.0, 1.0 );
   PhysicalMaterial film = material;
@@ -164,7 +164,7 @@ export function skinMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
         // between two samples of an edge the value can leave 0..1, and the power of a negative number is invalid
         float ao = clamp( vAux.x, 0.004, 1.0 );
         // light that bounced inside a fold of skin comes back red
-        reflectedLight.indirectDiffuse *= pow( vec3( ao ), vec3( 0.72, 1.0, 1.08 ) );
+        reflectedLight.indirectDiffuse *= pow( vec3( ao ), vec3( 0.90, 1.0, 1.04 ) );
         reflectedLight.indirectSpecular *= computeSpecularOcclusion( clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), ao, material.roughness ) * gGloss;
         reflectedLight.directDiffuse *= mix( 1.0, ao, 0.35 );
         reflectedLight.directSpecular *= mix( 1.0, ao, 0.75 );

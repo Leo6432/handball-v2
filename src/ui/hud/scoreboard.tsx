@@ -50,10 +50,11 @@ function Possession({ state }: { state: HudState }) {
   );
 }
 
-function Clock({ state }: { state: HudState }) {
+/** hidden button: a press on the clock takes out the toy cannon or puts it away. Nothing shows it, on purpose */
+function Clock({ state, onSecret }: { state: HudState; onSecret: () => void }) {
   const period = state.period.value;
   return (
-    <span class={cx('h-clock', state.stopped.value && 'is-stopped')} aria-label={periodLong(period)}>
+    <span class={cx('h-clock', state.stopped.value && 'is-stopped')} onClick={onSecret} aria-label={periodLong(period)}>
       {period >= 5 ? <b class="t-num">7<small>{NB}m</small></b> : <b class="t-num t-tab">{state.clock}</b>}
       <small>{period >= 5 ? 'Jets' : periodShort(period)}</small>
     </span>
@@ -86,7 +87,7 @@ function Under({ state, side }: { state: HudState; side: Side }) {
   );
 }
 
-export function Scoreboard({ config, state }: { config: MatchConfig; state: HudState }) {
+export function Scoreboard({ config, state, onSecret }: { config: MatchConfig; state: HudState; onSecret: () => void }) {
   return (
     <section class={cx('h-score', state.passive.value >= 0 && 'has-passive')} aria-label="Score">
       <div class="h-bar">
@@ -95,7 +96,7 @@ export function Scoreboard({ config, state }: { config: MatchConfig; state: HudS
         <Goals value={state.score[1].value} />
         <Team config={config} side={1} />
         <Possession state={state} />
-        <Clock state={state} />
+        <Clock state={state} onSecret={onSecret} />
       </div>
       <Passive state={state} />
       <Under state={state} side={0} />
@@ -105,14 +106,14 @@ export function Scoreboard({ config, state }: { config: MatchConfig; state: HudS
 }
 
 /** training: no opponent, only what goes in */
-export function TrainingBoard({ state, keeper }: { state: HudState; keeper: boolean }) {
+export function TrainingBoard({ state, keeper, onSecret }: { state: HudState; keeper: boolean; onSecret: () => void }) {
   const { tries, good } = state.practice.value;
   return (
     <section class="h-score h-practice" aria-label="Entraînement">
       <div class="h-bar">
         <span class="h-practice-title t-label">{keeper ? 'Entraînement du gardien' : 'Entraînement au tir'}</span>
         <b class="h-goals t-num"><span key={good} class={good ? 'h-flap' : undefined}>{good}</span></b>
-        <span class="h-clock"><b class="t-num t-tab">{tries ? `${Math.round((good / tries) * 100)}${NB}%` : '–'}</b><small>{`${tries}${NB}tir${tries >= 2 ? 's' : ''}`}</small></span>
+        <span class="h-clock" onClick={onSecret}><b class="t-num t-tab">{tries ? `${Math.round((good / tries) * 100)}${NB}%` : '–'}</b><small>{`${tries}${NB}tir${tries >= 2 ? 's' : ''}`}</small></span>
       </div>
     </section>
   );

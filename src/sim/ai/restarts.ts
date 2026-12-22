@@ -84,6 +84,12 @@ function toNearest(w: World, a: Athlete): PassRequest | null {
   return to < 0 ? null : { k: 'pass', to, act: best > 13 ? Act.PassLong : Act.PassStand };
 }
 
+/** The goalkeeper has the ball outside of his area while the match runs: he gives it to somebody at once. */
+export function keeperPass(w: World, a: Athlete): void {
+  stay(a, Stance.Attack, yawTo(a, 0, a.z * 0.3));
+  if (a.intent.act === null && a.act === Act.None && a.ballT > 0.2) a.intent.act = bestPass(w, a).req ?? toNearest(w, a);
+}
+
 /** Restart of the goalkeeper: at once to a free player ahead, otherwise to a back when the team is ready. */
 function goalThrow(w: World, a: Athlete, r: Restart): void {
   const i = a.intent, dir = w.teams[a.side].dir;
@@ -94,6 +100,7 @@ function goalThrow(w: World, a: Athlete, r: Restart): void {
   if (w.phaseT < 1.6) return;
   const c = bestPass(w, a);
   if (c.req && (c.value > 0.3 || w.phaseT > 4)) i.act = c.req;
+  else if (w.phaseT > 6) i.act = toNearest(w, a);
 }
 
 function keeperHome(w: World, a: Athlete): void {

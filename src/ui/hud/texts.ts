@@ -50,7 +50,7 @@ export function shotName(s: Partial<ShotInfo>): string {
 }
 
 const FAULTS: Record<string, string> = {
-  steps: 'Marcher', time: 'Trois secondes', dribble: 'Reprise de dribble', area: 'Pied dans la zone', charge: 'Passage en force', passive: 'Jeu passif', out: 'Ballon sorti', pass: 'Ballon perdu',
+  steps: 'Marcher', time: 'Trois secondes', dribble: 'Reprise de dribble', area: 'Pied dans la zone', charge: 'Passage en force', passive: 'Jeu passif', keeper: 'Passe au gardien', out: 'Ballon sorti', pass: 'Ballon perdu',
 };
 export const faultText = (reason: unknown) => FAULTS[String(reason)] ?? 'Ballon perdu';
 /** faults called by the referee, with a whistle: the others are only a ball that changes side */

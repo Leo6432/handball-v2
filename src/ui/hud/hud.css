@@ -139,6 +139,7 @@
   border: 0.1875rem solid var(--line);
   border-radius: 0 var(--post) var(--post) 0;
 }
+.h-clock { pointer-events: auto; }
 .h-clock b { font-size: 1.75rem; }
 .h-clock b small { font-size: 0.6em; }
 .h-clock > small {
@@ -257,6 +258,25 @@
   line-height: 1;
 }
 .h-tool:active { background: var(--ink); }
+/* only after the hidden button of the clock */
+.h-cannon {
+  position: absolute;
+  right: var(--er);
+  top: calc(var(--et) + var(--tap) + 0.75rem);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 4.25rem;
+  height: 4.25rem;
+  color: var(--ink);
+  background: var(--resin);
+  border: 0.1875rem solid var(--ink);
+  border-radius: 50%;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  font-stretch: 70%;
+}
+.h-cannon:active { background: var(--area); }
 .h-tool--pause { border-top-right-radius: 1rem; border-bottom-right-radius: 1rem; }
 @media (hover: hover) {
   .h-tool:hover { background: var(--ink); }

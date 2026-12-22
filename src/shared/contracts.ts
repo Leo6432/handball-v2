@@ -49,6 +49,9 @@ export interface Session {
   setTactics(side: Side, tactics: Partial<Tactics>): void;
   requestTimeout(side: Side): void;
   substitute(side: Side, outPid: string, inPid: string): void;
+  /** hidden toy cannon, absent online; `index` = place in localControllers */
+  toggleCannon?(index: number): boolean;
+  fireCannon?(index: number): boolean;
   /** online only: state of the connection, for the HUD */
   readonly net?: NetInfo;
   dispose(): void;

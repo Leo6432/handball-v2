@@ -21,6 +21,11 @@ export function Tools({ state, touch, onPause, onTactic, onTimeout }: { state: H
   );
 }
 
+/** for the fingers, once the hidden cannon is out: throws at the touch, not at the release */
+export const CannonButton = ({ onFire }: { onFire: () => void }) => (
+  <button type="button" class="h-cannon" tabIndex={-1} aria-label="Tirer au canon" data-sound="none" onPointerDown={onFire}>Canon</button>
+);
+
 const QUALITY = { good: { bars: 4, text: 'Connexion stable' }, fair: { bars: 3, text: 'Connexion moyenne' }, poor: { bars: 2, text: 'Connexion faible' }, lost: { bars: 0, text: 'Connexion perdue' } } as const;
 
 /** four bars; the milliseconds only when they explain something */

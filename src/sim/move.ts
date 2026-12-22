@@ -44,7 +44,11 @@ function run(w: World, a: Athlete, dt: number): void {
   } else {
     wantedVelocity(w, a);
   }
-  if (a.index !== 0) { holdLine(a, 1); holdLine(a, -1); }
+  if (a.index !== 0) { holdLine(a, 1); holdLine(a, -1); } else if (w.ball.owner === a.slot) keeperLine(w, a);
+  const r = w.restart;
+  if (r && r.ready && !w.live && r.taker === a.slot && r.kind !== 'goalThrow') { // he may not walk away with the ball before his throw
+    leash(a, r.x, r.z, r.kind === 'throwOff' ? COURT.throwOffRadius - 0.65 : 0.45);
+  }
   accelerate(w, a, dt);
   a.x += a.vx * dt;
   a.z += a.vz * dt;
@@ -98,6 +102,33 @@ function holdLine(a: Athlete, end: number): void {
     a.wx += nx * (towards - most);
     a.wz += nz * (towards - most);
   }
+}
+
+/** The goalkeeper does not leave his area with the ball in his hands, and does not carry it in from outside either. */
+function keeperLine(w: World, a: Athlete): void {
+  const end = -w.teams[a.side].dir;
+  if (a.x * end < 8) return;
+  const d = goalDistance(a.x, a.z, end), throws = w.restart?.kind === 'goalThrow' && w.restart.ready;
+  if (d >= COURT.goalArea && !throws) { if (w.live) holdLine(a, end); return; }
+  if (throws) brakeAt(a, end, 0, COURT.halfLength - 0.3 - a.x * end); // nor behind his goal line
+  const cx = COURT.halfLength * end, cz = clamp(a.z, -GOAL.halfWidth, GOAL.halfWidth);
+  brakeAt(a, a.x - cx, a.z - cz, COURT.goalArea - 0.5 - d);
+}
+
+/** keeps somebody inside a small circle, where he can only walk */
+function leash(a: Athlete, x: number, z: number, radius: number): void {
+  const v = Math.hypot(a.wx, a.wz);
+  if (v > 2) { a.wx *= 2 / v; a.wz *= 2 / v; }
+  brakeAt(a, a.x - x, a.z - z, radius - Math.hypot(a.x - x, a.z - z));
+}
+
+/** `room` metres are left in the direction (dx, dz): he slows down in time and stops there; when he slid too far he steps back */
+function brakeAt(a: Athlete, dx: number, dz: number, room: number): void {
+  const l = Math.max(0.01, Math.hypot(dx, dz)), nx = dx / l, nz = dz / l, away = a.wx * nx + a.wz * nz;
+  const most = room > 0 ? Math.sqrt(2 * 0.55 * a.skill.brake * room) : Math.max(-1.5, room * 5);
+  if (away <= most) return;
+  a.wx -= nx * (away - most);
+  a.wz -= nz * (away - most);
 }
 
 /** Goes towards the wanted velocity. The forces of the feet are limited along and across the run: that bends the turns. */
