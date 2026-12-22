@@ -31,8 +31,8 @@ export function patience(w: World): number {
   if ((c.length - c.seconds) / c.rate < 4) return 0.08; // last seconds of the period
   if (k.passive > 0) return 0.16 + 0.035 * k.passive;
   const tempo = w.teams[side].tactics.tempo - 0.5;
-  if (!playing(w, side)) return 0.68; // nobody shoots while the team takes its places, except from a gift
-  return lerp(0.64 - 0.06 * tempo, 0.36, clamp01((k.quiet - 7 + 6 * tempo) / 24));
+  if (!playing(w, side)) return k.fast ? 0.62 : 0.78; // nobody shoots while the team takes its places, except from a gift
+  return lerp(0.75 - 0.08 * tempo, 0.4, clamp01((k.quiet - 9 + 8 * tempo) / 26));
 }
 
 /**
@@ -101,7 +101,7 @@ export function bestPass(w: World, a: Athlete, only = -1): PassChoice {
       if (i === w.attack.passer) v -= 0.05;
       if (i === p.next) v += 0.04;
       if (r.human >= 0 && w.pilots[r.human].calls) v += 0.3;
-      v = (1 - risk) * v - risk * 0.35 + w.rng.gauss() * 0.03 * (1.3 - clamp01(a.skill.q.vis));
+      v = (1 - risk) * v - risk * 0.6 + w.rng.gauss() * 0.03 * (1.3 - clamp01(a.skill.q.vis));
       if (v > choice.value) { choice.value = v; choice.req = req; }
     }
   }
@@ -244,7 +244,7 @@ function caught(w: World, a: Athlete): void {
 /** Runs into the gap when there is one, otherwise towards the defenders to fix them, up to the free throw line. */
 function runWithBall(w: World, a: Athlete, through: boolean, stop: boolean): void {
   const dir = w.teams[a.side].dir, now = playing(w, a.side);
-  const depth = through ? 6.3 : Math.max(now ? 8.7 : 11.3, a.goalD - 0.4);
+  const depth = through ? 6.5 : Math.max(now ? 8.7 : 11.3, a.goalD - 0.4);
   const width = now && a.goalD < 13 ? lane.width : widthFor(w, a.side, a.z) * 0.85;
   const pace = stop ? 0 : through || w.attack.fast ? 1 : now ? 0.95 : 0.6;
   goTo(w, a, worldX(lineDepth(width, depth), dir), worldZ(width, dir), {

@@ -770,7 +770,7 @@ export const TUNING = {
     /** speed of the arm towards the ball, m/s */
     arm: 6.5,
     /** probability to touch a ball that the hand reaches, quality 0 and 1 */
-    touch: [0.34, 0.78],
+    touch: [0.14, 0.42],
     /** share of the touched balls that stay in the hands (slow pass, close to the body) */
     clean: 0.45,
   },
@@ -827,9 +827,9 @@ export const TUNING = {
     outFar: 1.45,
     outNear: 2.3,
     outWing: 0.75,
-    outSeven: 2.6,
+    outSeven: 1.7,
     /** reaction after the release, quality 0 and 1, s */
-    react: [0.275, 0.165],
+    react: [0.285, 0.178],
     /** time won when he has read the arm of the shooter, and probability to read it, quality 0 and 1 */
     cueGain: 0.12,
     cue: [0.18, 0.56],
@@ -855,7 +855,7 @@ export const TUNING = {
     reach: 0.92,
     /** speed at which a hold closes, 1/s: base, per point of quality of difference */
     close: 2.3,
-    closeSkill: 1.5,
+    closeSkill: 1.1,
     /** opens again when the attacker gets away, 1/s */
     open: 3.4,
     /** speed left to an attacker who is completely held */

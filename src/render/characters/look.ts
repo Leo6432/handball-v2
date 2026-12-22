@@ -95,7 +95,9 @@ export function appearance(a: CharacterAssets, spec: CharacterSpec): Appearance 
   const g = (sd: number, max: number) => clamp(rng.gauss() * sd, -max, max);
 
   const age = ageOf(spec.data.born);
-  const skin = look.skin ? clamp(look.skin, 1, 6) + rng.range(-0.18, 0.18) : [1.25, 1.9, 2.7, 3.6, 4.6, 5.6][rng.weighted([26, 30, 18, 10, 8, 8])] + rng.range(-0.3, 0.3);
+  const skin = look.skin ? clamp(look.skin, 1, 6) + rng.range(-0.18, 0.18)
+    : spec.role === 'player' ? 2.7 + rng.range(-0.25, 0.25) // unknown appearance of a real person: neutral avatar, never a guess (docs/DATA.md, 7)
+    : [1.25, 1.9, 2.7, 3.6, 4.6, 5.6][rng.weighted([26, 30, 18, 10, 8, 8])] + rng.range(-0.3, 0.3);
   const tone = clamp01((skin - 1) / 5);
 
   // bone structure: three families of proportions, mixed for everybody; only loosely tied to the skin tone

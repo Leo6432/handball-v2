@@ -425,7 +425,7 @@ export function callFoul(w: World, victim: Athlete, defender: Athlete, severity:
   emit(w, 'foul', { side: defender.side, pid: defender.member.pid, other: victim.member.pid, x, y: 1.2, z, value: severity });
   emit(w, 'whistle', { side: victim.side, data: 'stop', x, z });
   const alone = victim.guard < 0 || victim.guard === defender.slot || victim.guardD > 1.6;
-  const clear = goalDistance(x, z, end) < 7.6 && alone && severity > 0.42 && shotChance(w, victim, x, z, 0, 0) > 0.62;
+  const clear = goalDistance(x, z, end) < 8 && alone && severity > 0.3 && shotChance(w, victim, x, z, 0, 0) > 0.6;
   punish(w, defender, severity + (clear ? 0.12 : 0));
   if (clear) {
     emit(w, 'sevenMetre', { side: victim.side, pid: victim.member.pid, other: defender.member.pid, x, z });
@@ -444,7 +444,7 @@ const spot = { x: 0, z: 0 };
 /** Progressive punishment: warning, two minutes, exclusion after three times two minutes. */
 function punish(w: World, a: Athlete, severity: number): void {
   const t = w.teams[a.side], m = a.member, who = { side: a.side, pid: m.pid, x: a.x, z: a.z };
-  if (severity > 0.72 || (severity > 0.6 && (m.yellow > 0 || t.yellows >= RULES.maxYellowPerTeam))) {
+  if (severity > 0.72 || (severity > 0.58 && (m.yellow > 0 || t.yellows >= RULES.maxYellowPerTeam))) {
     m.twoMin++;
     emit(w, 'twoMin', who);
     gesture(w, Act.RefTwoMinutes, 0, false);
@@ -452,7 +452,7 @@ function punish(w: World, a: Athlete, severity: number): void {
     t.suspensions.push({ member: m, slot: a.slot, left: RULES.suspension });
     a.out = true;
     a.next = null;
-  } else if (severity > 0.6) {
+  } else if (severity > 0.57) {
     m.yellow++;
     t.yellows++;
     emit(w, 'yellow', who);
