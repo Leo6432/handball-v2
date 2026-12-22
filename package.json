@@ -1,0 +1,36 @@
+{
+  "name": "sept-metres",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sept Mètres : jeu vidéo de handball 3D (contre l'IA, à plusieurs en local, en ligne)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/saira": "^5.3.1",
+    "@fontsource-variable/sofia-sans-extra-condensed": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@preact/signals": "^2.12.0",
+    "n8ao": "^2.1.2",
+    "peerjs": "^1.5.5",
+    "postprocessing": "^6.39.6",
+    "preact": "^11.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "peer": "^1.0.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

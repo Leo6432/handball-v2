@@ -1,0 +1,16 @@
+#!/bin/bash
+# Runs a heavy command (Chromium, Blender, long simulations, vite build) in one of 3 shared slots,
+# so that several jobs on the same small machine wait for each other instead of slowing everything down.
+#   tools/dev/slot node tools/dev/shot.mjs ...
+N=${SLOTS:-3}
+mkdir -p /tmp/septm-slots
+while :; do
+  for i in $(seq 1 "$N"); do
+    exec 9>"/tmp/septm-slots/$i"
+    if flock -n 9; then
+      nice -n 5 "$@"
+      exit $?
+    fi
+  done
+  sleep 1
+done

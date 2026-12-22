@@ -1,0 +1,11 @@
+{
+  "relaxed": {"thumb": [5, 10, 10], "index": [12, 18, 10], "middle": [16, 22, 12], "ring": [20, 26, 14], "pinky": [22, 28, 14]},
+  "open": {"thumb": [-12, 0, 0], "index": [-4, 3, 2], "middle": [-4, 3, 2], "ring": [-4, 3, 2], "pinky": [-4, 4, 2], "spread": {"thumb": 18, "index": 9, "middle": 2, "ring": -5, "pinky": -12}},
+  "ball": {"thumb": [-6, 14, 16], "index": [16, 22, 18], "middle": [16, 24, 18], "ring": [16, 24, 18], "pinky": [18, 24, 18], "spread": {"thumb": 22, "index": 12, "middle": 3, "ring": -7, "pinky": -16}},
+  "cup": {"thumb": [-4, 10, 10], "index": [10, 16, 12], "middle": [10, 16, 12], "ring": [12, 16, 12], "pinky": [12, 18, 12], "spread": {"thumb": 14, "index": 7, "middle": 1, "ring": -5, "pinky": -10}},
+  "fist": {"thumb": [22, 38, 40], "index": [72, 92, 60], "middle": [74, 94, 60], "ring": [76, 94, 60], "pinky": [78, 92, 58]},
+  "point": {"thumb": [22, 36, 36], "index": [2, 4, 2], "middle": [74, 94, 60], "ring": [76, 94, 60], "pinky": [78, 92, 58]},
+  "two": {"thumb": [24, 40, 40], "index": [0, 3, 2], "middle": [0, 3, 2], "ring": [76, 94, 60], "pinky": [78, 92, 58], "spread": {"index": 9, "middle": -7}},
+  "grab": {"thumb": [8, 20, 20], "index": [28, 40, 24], "middle": [30, 42, 24], "ring": [32, 44, 24], "pinky": [34, 44, 24]},
+  "whistle": {"thumb": [16, 26, 24], "index": [46, 62, 30], "middle": [60, 80, 50], "ring": [66, 84, 50], "pinky": [70, 84, 50]}
+}
