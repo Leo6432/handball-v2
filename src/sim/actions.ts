@@ -90,7 +90,7 @@ function advance(w: World, a: Athlete, dt: number): void {
   if (r && r.k === 'shot' && r.hold && !a.keyed) { // the arm waits, the key moves with the time
     a.actKey = clamp(a.actT + TUNING.shot.swing, a.actKey, a.actLast);
   }
-  drive(a);
+  drive(w, a);
   if (!a.keyed && a.actT >= a.actKey) {
     a.keyed = true;
     playKey(w, a);
@@ -311,7 +311,7 @@ function legsOf(a: Athlete): number {
 }
 
 /** scripted steps of the feints and of the tackle, in the frame of the player */
-function drive(a: Athlete): void {
+function drive(w: World, a: Athlete): void {
   const d = a.drive;
   switch (a.act) {
     case Act.FeintLeft: case Act.FeintRight: case Act.SpinLeft: case Act.SpinRight: {
@@ -324,9 +324,12 @@ function drive(a: Athlete): void {
       break;
     }
     case Act.Tackle: {
-      const dx = a.tx - a.x, dz = a.tz - a.z, l = Math.max(0.01, Math.hypot(dx, dz));
-      d.on = !a.keyed && l > 0.7;
-      d.vx = (dx / l) * 3.8; d.vz = (dz / l) * 3.8; d.acc = 13;
+      // he goes where the opponent will be, and stays on him once he holds him
+      const r = a.req, on = r?.k === 'tackle' && w.ball.owner === r.on ? w.athletes[r.on] : null;
+      if (on) { a.tx = on.x + on.vx * 0.12; a.tz = on.z + on.vz * 0.12; }
+      const dx = a.tx - a.x, dz = a.tz - a.z, l = Math.max(0.01, Math.hypot(dx, dz)), fast = Math.min(5.2, 3.8 + (on ? 0.25 * Math.hypot(on.vx, on.vz) : 0));
+      d.on = l > 0.7 && (!a.keyed || (on !== null && l < 1.6));
+      d.vx = (dx / l) * fast; d.vz = (dz / l) * fast; d.acc = 17;
       break;
     }
     case Act.FallForward: case Act.FallBack: d.on = true; d.vx = 0; d.vz = 0; d.acc = 5; break;

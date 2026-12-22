@@ -229,6 +229,7 @@ function prepareRestart(w: World): void {
   if (h && !r.ready) t = settleTaker(w, r, t, h);
   const free = h === null && !b.flight;
   w.fetcher = free ? chooseFetcher(w, r, t) : -1;
+  if (r.kind === 'sevenMetre' && b.owner !== t.slot && !b.flight && w.phaseT > T.ballBoy && inPlace(w, r, t)) giveBall(w, t); // the referee hands him a ball
   if (free && b.stateT > T.rescue) giveBall(w, w.athletes[w.fetcher]);
   if (r.ready || b.owner !== t.slot) return;
   if (w.phase === Phase.Goal) { // the ball is back: the throw-off itself begins
@@ -237,6 +238,7 @@ function prepareRestart(w: World): void {
   }
   if (w.phaseT < r.earliest || !inPlace(w, r, t) || (t.act !== Act.None && t.act !== Act.Catch)) return;
   if (r.kind === 'throwOff' && !ownHalf(w, r.side)) return;
+  if (r.kind === 'sevenMetre' && !areaClear(w, r)) return;
   r.ready = true;
   r.readyAt = w.time;
   if (r.whistle) { emit(w, 'whistle', { side: r.side, data: 'start', x: r.x, z: r.z }); gesture(w, Act.RefWhistle); }
@@ -245,6 +247,7 @@ function prepareRestart(w: World): void {
 /** the thrower stands where the rules want him; the referee is less strict when it takes too long */
 function inPlace(w: World, r: Restart, t: Athlete): boolean {
   if (r.kind === 'goalThrow') return Math.abs(t.x) < COURT.halfLength - 0.3 && inGoalArea(t.x, t.z, -w.teams[r.side].dir);
+  if (r.kind === 'sevenMetre' && w.phaseT < T.patience + 4) return Math.hypot(t.x - r.x, t.z - r.z) < 0.35 && Math.hypot(t.vx, t.vz) < 0.25; // both feet still
   const near = r.kind === 'throwOff' ? 1.4 : w.phaseT < T.patience ? 0.45 : 3;
   return Math.hypot(t.x - r.x, t.z - r.z) < near;
 }
@@ -264,7 +267,7 @@ function chooseFetcher(w: World, r: Restart, taker: Athlete): number {
   const b = w.ball, far = (a: Athlete) => Math.hypot(a.x - b.x, a.z - b.z);
   const keeper = w.athletes[first(r.side)];
   if (r.kind === 'throwOff' && plays(keeper) && far(keeper) < far(taker) + 4) return keeper.slot;
-  return nearestTo(w, r.side, b.x, b.z, (a) => (a === taker ? -4 : 0));
+  return nearestTo(w, r.side, b.x, b.z, (a) => (a !== taker ? 0 : r.kind === 'sevenMetre' ? 99 : -4)); // the thrower of a penalty goes to his place
 }
 
 /** at a throw-off the team mates of the thrower wait behind the centre line */
@@ -276,6 +279,13 @@ function ownHalf(w: World, side: Side): boolean {
     if (plays(a) && a.x * dir > 0.4) return false;
   }
   return true;
+}
+
+/** at a seven metre throw everybody but the thrower and the goalkeeper waits behind the line of nine metres */
+function areaClear(w: World, r: Restart): boolean {
+  if (w.phaseT > T.patience + 4) return true;
+  const end = w.teams[r.side].dir, keeper = first(other(r.side));
+  return w.athletes.every((a) => a.slot === r.taker || a.slot === keeper || !plays(a) || goalDistance(a.x, a.z, end) > COURT.freeThrow - 0.05);
 }
 
 /** puts the ball into the hands of an athlete: start of a period, or a ball that nobody could bring back */
@@ -410,8 +420,23 @@ function watchHolder(w: World): void {
   if (a.dribble !== 1 && steps > RULES.steps + 1 + T.stepsTolerance + kind && !a.air) { fault(w, a, 'steps'); return; }
   if (a.dribble !== 1 && a.holdT > RULES.holdSeconds + T.holdTolerance + kind) { fault(w, a, 'time'); return; }
   if (a.air) return;
+  if (carriedOut(w, a)) return;
   const end = a.x >= 0 ? 1 : -1;
   if (goalDistance(a.x, a.z, end) < COURT.goalArea - 0.04) fault(w, a, 'area');
+}
+
+/** The carrier put a foot on the floor outside of the court: throw-in, or goal throw behind the line of the opponents. */
+function carriedOut(w: World, a: Athlete): boolean {
+  const beside = Math.abs(a.z) > COURT.halfWidth + T.footOut, end = a.x >= 0 ? 1 : -1, behind = Math.abs(a.x) > COURT.halfLength + T.footOut;
+  if (!beside && !behind) return false;
+  const side = other(a.side), sz = Math.sign(a.z) || 1;
+  emit(w, 'whistle', { side, data: 'stop', x: a.x, z: a.z });
+  emit(w, 'turnover', { side: a.side, pid: a.member.pid, x: a.x, z: a.z, data: 'out' });
+  gesture(w, Act.RefDirection, w.teams[side].dir);
+  if (beside) award(w, 'throwIn', side, clamp(a.x, -COURT.halfLength + 0.3, COURT.halfLength - 0.3), sz * COURT.halfWidth);
+  else if (end === w.teams[a.side].dir) { const g = w.athletes[first(side)]; award(w, 'goalThrow', side, g.x, g.z); }
+  else award(w, 'throwIn', side, end * (COURT.halfLength - 0.2), sz * COURT.halfWidth);
+  return true;
 }
 
 /** Technical fault of an attacker: the ball goes to the other team. */

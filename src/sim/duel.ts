@@ -41,26 +41,28 @@ const advantage = (d: Athlete, a: Athlete) =>
 /** The closest defender in front of the carrier takes hold of him. */
 function holdCarrier(w: World, a: Athlete, dt: number): void {
   const T = TUNING.duel;
-  let best: Athlete | null = null, bestD = T.reach;
+  let best: Athlete | null = null, bestD = Infinity;
   const start = first(a.side === 0 ? 1 : 0);
   for (let i = start; i < start + 7; i++) {
     const d = w.athletes[i];
     if (!plays(d) || isKeeper(d) || d.off > 0 || d.air || isDown(d.act)) continue;
     const dist = Math.hypot(d.x - a.x, d.z - a.z);
-    if (dist < bestD) { bestD = dist; best = d; }
+    // open arms reach further than a body in the way
+    if (dist < bestD && dist < (d.act === Act.Tackle ? T.tackleReach : T.reach)) { bestD = dist; best = d; }
   }
   if (!best) {
     a.grip = Math.max(0, a.grip - T.open * dt);
     a.gripT = 0;
     return;
   }
-  const speed = T.close * (1 + T.closeSkill * advantage(best, a)) * (best.act === Act.Tackle ? 1.6 : 1) * (a.air ? 0.6 : 1);
+  const speed = T.close * (1 + T.closeSkill * advantage(best, a)) * (best.act === Act.Tackle ? 1.9 : 1) * (a.air ? 0.6 : 1);
   a.grip = Math.min(1, a.grip + Math.max(0.5, speed) * dt);
   a.gripBy = best.slot;
   best.member.energy = Math.max(0, best.member.energy - TUNING.stamina.duel * dt * w.clock.rate);
   a.member.energy = Math.max(0, a.member.energy - TUNING.stamina.duel * dt * w.clock.rate);
   a.gripT = a.grip < T.whistleGrip ? 0 : a.gripT + dt;
-  if (a.gripT >= T.whistleTime) foul(w, a, best);
+  // both arms around him: the pass or the throw that he had begun does not leave any more
+  if (a.gripT >= (best.act === Act.Tackle ? T.whistleTackle : T.whistleTime)) foul(w, a, best);
 }
 
 /** the attacker cannot play any more: free throw, or more when the gesture was dangerous or destroyed a clear chance */
@@ -99,8 +101,8 @@ export function tackleKey(w: World, d: Athlete): void {
   const r = d.req;
   if (!w.live || r?.k !== 'tackle' || w.ball.owner !== r.on) return;
   const a = w.athletes[r.on];
-  if (Math.hypot(a.x - d.x, a.z - d.z) > TUNING.duel.reach + 0.15) return;
-  a.grip = Math.min(1, a.grip + 0.45);
+  if (Math.hypot(a.x - d.x, a.z - d.z) > TUNING.duel.tackleReach || d.off > 0) return;
+  a.grip = Math.min(1, a.grip + 0.55);
   a.gripBy = d.slot;
 }
 

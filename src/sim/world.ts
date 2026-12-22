@@ -856,6 +856,8 @@ export const TUNING = {
   duel: {
     /** the defender can hold the attacker below this distance between the bodies, m */
     reach: 0.92,
+    /** the same with the arms open, m */
+    tackleReach: 1.3,
     /** speed at which a hold closes, 1/s: base, per point of quality of difference */
     close: 2.3,
     closeSkill: 1.1,
@@ -866,6 +868,7 @@ export const TUNING = {
     /** the referee whistles when the hold is this firm for this time, s */
     whistleGrip: 0.86,
     whistleTime: 0.16,
+    whistleTackle: 0.03,
     /** a feint sends the defender the wrong way with this probability, equal qualities; per point of quality */
     feint: 0.42,
     feintSkill: 0.55,
@@ -892,6 +895,10 @@ export const TUNING = {
     freeThrow: [0.9, 0.25],
     throwIn: 0.35,
     sevenMetre: 2.2,
+    /** a seven metre throw does not wait longer for the ball, s */
+    ballBoy: 4.5,
+    /** the body may lean this far over a line before the foot is outside, m */
+    footOut: 0.05,
     /** the ball is given to the thrower when he did not get it after this time (never a stuck match) */
     rescue: 9,
     /** after this time the referee is not strict any more on the place of a throw */

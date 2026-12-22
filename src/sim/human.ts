@@ -114,6 +114,7 @@ function act(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
   i.dribble = p.controller.assist > 0 ? null : (input.btn & Btn.Sprint) !== 0 ? true : null;
   p.calls = false;
   if (f && f.to === a.slot && p.controller.assist > 0) { runToBall(w, a); return; } // the pass is on its way to him
+  if (w.phase === Phase.SevenMetre && w.restart?.taker === a.slot) { sevenMetre(w, a, p, input); return; }
   i.mx = input.mx; i.mz = input.mz;
   i.sprint = (input.btn & Btn.Sprint) !== 0 && stick > 0.3;
   a.mind.x = a.x + input.mx * 6; a.mind.z = a.z + input.mz * 6;
@@ -123,6 +124,15 @@ function act(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
     i.face = i.sprint ? null : Math.atan2(w.ball.z - a.z, w.ball.x - a.x);
     p.calls = (input.btn & Btn.Pass) !== 0;
   } else withoutBall(w, a, p, input);
+}
+
+/** The thrower keeps his feet behind the line: he can only aim, fake a throw and throw. */
+function sevenMetre(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
+  const i = a.intent;
+  withBall(w, a, p, { ...input, mx: 0, mz: 0, btn: input.btn & ~(Btn.Pass | Btn.Jump | Btn.Sprint) });
+  i.mx = i.mz = 0; i.sprint = false; i.dribble = false;
+  i.face = Math.atan2(-a.z, COURT.halfLength * w.teams[a.side].dir - a.x);
+  a.mind.x = a.x; a.mind.z = a.z;
 }
 
 function withBall(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
@@ -208,11 +218,17 @@ function choosePass(w: World, a: Athlete, input: PlayerInput, long: boolean, bou
 function withoutBall(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
   const i = a.intent, b = w.ball;
   if (w.series) { guardGoal(w, a, p, input); return; }
-  const h = holderOf(w), close = h !== null && h.side === other(a.side) && Math.hypot(h.x - a.x, h.z - a.z) < 2.4;
+  const h = holderOf(w), close = h !== null && h.side === other(a.side) && Math.hypot(h.x - a.x, h.z - a.z) < 2.6;
   i.stance = (input.btn & Btn.Feint) !== 0 ? Stance.DefenceHigh : Stance.Defence;
   i.face = i.sprint ? null : Math.atan2(b.z - a.z, b.x - a.x);
   if (pressed(p, input, Btn.Feint)) i.act = { k: 'block', jump: true };
-  if (pressed(p, input, Btn.Shoot) && close) i.act = { k: 'tackle', on: h.slot };
+  if ((input.btn & Btn.Shoot) !== 0 && close && !isKeeper(a)) { // button kept down: he closes on the carrier and takes hold of him as soon as he can
+    if (a.act === Act.None) i.act = { k: 'tackle', on: h.slot };
+    const dx = h.x + h.vx * 0.15 - a.x, dz = h.z + h.vz * 0.15 - a.z, l = Math.max(0.1, Math.hypot(dx, dz));
+    i.mx = dx / l; i.mz = dz / l; i.sprint = false;
+    i.face = Math.atan2(h.z - a.z, h.x - a.x);
+    return;
+  }
   if (pressed(p, input, Btn.Special)) i.act = { k: 'steal' };
   if (isKeeper(a) && (input.aimSide || input.aimHigh) && pressed(p, input, Btn.Shoot)) {
     i.act = { k: 'save', z: input.aimSide * GOAL.halfWidth, y: lerp(0.1, GOAL.height - 0.1, (input.aimHigh + 1) / 2) };

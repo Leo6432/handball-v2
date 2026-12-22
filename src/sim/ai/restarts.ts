@@ -112,7 +112,7 @@ function support(w: World, a: Athlete, r: Restart): void {
   }
   if (r.kind === 'goalThrow' || a.goalD > 16) { runForward(w, a); return; }
   const s = attackPlace(w, a), far = COURT.freeThrow + 0.35, d = goalDistance(s.x, s.z, dir);
-  if (d < far) outside(s, dir, far + (r.kind === 'sevenMetre' ? 0.3 : 0));
+  if (d < far) outside(s, dir, far + (r.kind === 'sevenMetre' ? 0.6 : 0));
   goTo(w, a, s.x, s.z, { face: back, stance: Stance.Attack, pace: 0.8 });
 }
 
@@ -139,9 +139,11 @@ function oppose(w: World, a: Athlete, r: Restart): void {
   if (a.ownD > 12 || r.kind === 'goalThrow') { getBack(w, a); return; }
   defendSpot(w, a, point);
   const end = -w.teams[a.side].dir;
-  if (r.kind === 'sevenMetre') outside(point, end, COURT.freeThrow + 0.4);
+  if (r.kind === 'sevenMetre') outside(point, end, COURT.freeThrow + 0.7);
   const dx = point.x - r.x, dz = point.z - r.z, d = Math.hypot(dx, dz), far = TUNING.flow.distance + 0.15;
-  if (d < far) { // three metres from the thrower, on the side of the goal
+  if (r.kind === 'sevenMetre') { // behind the line of nine metres and beside the thrower, never between him and the goal
+    if (d < far) point.z = r.z + ((point.z === r.z ? a.z : point.z) >= r.z ? 1 : -1) * Math.sqrt(Math.max(0, far * far - dx * dx));
+  } else if (d < far) { // three metres from the thrower, on the side of the goal
     const gx = COURT.halfLength * end - r.x, l = Math.max(0.1, Math.hypot(gx, r.z));
     const side = a.z - r.z >= 0 ? 0.5 : -0.5;
     const ux = gx / l, uz = -r.z / l;

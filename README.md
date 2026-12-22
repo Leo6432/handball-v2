@@ -21,7 +21,7 @@ Jeu de handball en 3D dans le navigateur, saison 2026-27 : 84 équipes, 1306 jou
 | Z Q S D | Courir | Courir |
 | Maj | Sprint | Sprint |
 | J | Passe | Changer de joueur |
-| K | Tir, maintenir pour armer | Neutraliser |
+| K | Tir, maintenir pour armer | Neutraliser (maintenir près du porteur) |
 | L | Feinte | Contrer le tir |
 | I | Action spéciale | Intercepter |
 | Échap | Pause | Pause |

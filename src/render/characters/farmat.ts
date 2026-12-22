@@ -26,7 +26,7 @@ export function farMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
         reflectedLight.directSpecular += directLight.color * clamp( ndl, 0.0, 1.0 ) * BRDF_GGX( L, V, N, material ) * gGloss;
       }`)],
     ['#include <map_fragment>', /* glsl */`
-      float farRough = 0.55, farAo = vAux.x, wetness = 0.0;
+      float farRough = 0.55, farAo = clamp( vAux.x, 0.004, 1.0 ), wetness = 0.0;
       vec2 bend = vec2( 0.0 );
       gCloth = vAux.w < 0.4 ? 1.0 : 0.0;
       if ( gCloth > 0.5 ) {

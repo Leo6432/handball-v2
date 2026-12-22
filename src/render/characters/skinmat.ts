@@ -161,7 +161,8 @@ export function skinMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
       material.specularColorBlended = material.specularColor;`],
     ['#include <aomap_fragment>', /* glsl */`
       {
-        float ao = vAux.x;
+        // between two samples of an edge the value can leave 0..1, and the power of a negative number is invalid
+        float ao = clamp( vAux.x, 0.004, 1.0 );
         // light that bounced inside a fold of skin comes back red
         reflectedLight.indirectDiffuse *= pow( vec3( ao ), vec3( 0.72, 1.0, 1.08 ) );
         reflectedLight.indirectSpecular *= computeSpecularOcclusion( clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), ao, material.roughness ) * gGloss;

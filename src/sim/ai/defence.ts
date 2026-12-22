@@ -149,5 +149,5 @@ function disturb(w: World, a: Athlete, h: Athlete, presses: boolean): void {
       a.mind.seen = w.flights + 1;
       if (w.rng.chance(byQuality([0.45, 0.85], a.skill.q.con))) i.act = { k: 'block', jump: h.act !== Act.ShotStand && h.act !== Act.ShotHip };
     }
-  } else if (presses && d < 1 && a.act === Act.None && h.grip > 0.1 && h.grip < 0.5 && w.rng.chance(0.03)) i.act = { k: 'tackle', on: h.slot };
+  } else if (presses && d < 1 && a.act === Act.None && h.grip > 0.1 && h.grip < 0.5 && w.rng.chance(0.018)) i.act = { k: 'tackle', on: h.slot };
 }

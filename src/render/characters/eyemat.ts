@@ -65,7 +65,7 @@ export function eyeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
       } else {
         vec3 c = code < 2.5 ? vec3( 0.62, 0.55, 0.44 ) : code < 3.5 ? vec3( 0.36, 0.115, 0.10 ) : vec3( 0.36, 0.13, 0.12 );
         diffuseColor.rgb = c * vAux.x * vAux.x;
-        roughnessFactor = 0.22; gWetEye = vAux.x;
+        roughnessFactor = 0.22; gWetEye = clamp( vAux.x, 0.0, 1.0 );
       }`],
     ['#include <aomap_fragment>', /* glsl */`
       {

@@ -25,12 +25,18 @@ const VERTEX = /* glsl */ `
   void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
 
+/** an invalid number of the graphics card (read in its bits) becomes black: the glow would spread it over a large disc */
+const SAFE = /* glsl */ `
+  vec3 safe(vec3 c) { return any(equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))) ? vec3(0.0) : max(c, 0.0); }
+`;
+
 /** half size picture of the lights only, 13 points (Jimenez): no flicker of small lamps */
 const DOWN = /* glsl */ `
   varying vec2 vUv;
   uniform sampler2D tMap;
   uniform vec2 uTexel;
-  vec3 at(float x, float y) { return min(texture2D(tMap, vUv + vec2(x, y) * uTexel).rgb, vec3(24.0)); }
+  ${SAFE}
+  vec3 at(float x, float y) { return min(safe(texture2D(tMap, vUv + vec2(x, y) * uTexel).rgb), vec3(24.0)); }
   float weight(vec3 c) {
     #ifdef FIRST
       return 1.0 / (1.0 + max(c.r, max(c.g, c.b)));
@@ -118,10 +124,11 @@ const LAST = /* glsl */ `
     ${DEPTH}
   #endif
   ${TONE}
-  vec3 squeeze(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+  ${SAFE}
+  vec3 squeeze(vec3 c) { c = safe(c); return c / (1.0 + max(c.r, max(c.g, c.b))); }
   float grain(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   void main() {
-    vec3 c = texture2D(tMap, vUv).rgb;
+    vec3 c = safe(texture2D(tMap, vUv).rgb);
     #ifdef SHARPEN
       vec3 n = squeeze(texture2D(tMap, vUv + vec2(0.0, uTexel.y)).rgb), s = squeeze(texture2D(tMap, vUv - vec2(0.0, uTexel.y)).rgb);
       vec3 e = squeeze(texture2D(tMap, vUv + vec2(uTexel.x, 0.0)).rgb), w = squeeze(texture2D(tMap, vUv - vec2(uTexel.x, 0.0)).rgb), m = squeeze(c);
