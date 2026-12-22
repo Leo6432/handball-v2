@@ -96,6 +96,45 @@ def alive(c, breath=2.0, depth=1.0, sway=0.012, bounce=0.0, seed=1):
     return L.breathe(c, T / k, depth)
 
 
+def tread(c, marks, lift=0.04, heel=16.0, sway=0.028, dip=0.012):
+    """small steps in place: marks = [(side, start, end, dx, dz)] in seconds and metres; the moves of each foot add up to zero over the loop.
+
+    The hips go above the foot that stays before the other one leaves the floor, then follow the feet. The steps are longer than 11.5 cm:
+    below, the animator keeps the feet where they are. Returns the motion and its contacts, for `finish`"""
+    n, T = len(c), len(c) / c.fps
+    t = np.arange(n) / c.fps
+    W, P = c.fk()
+    ankles, soles, toes, con = {}, {}, {}, {}
+    follow, load, low = np.zeros((n, 3)), np.zeros(n), np.zeros(n)
+    for s in "lr":
+        k = [m for m in marks if m[0] == s]
+        move, phi = np.zeros((n, 3)), np.zeros(n)
+        for _, a, b, dx, dz in k:
+            x = np.clip((t - a) / (b - a), 0, 1)
+            move += np.outer(L.smoothstep(0.08, 0.96, x), [dx, 0, dz])
+            move[:, 1] += lift * np.sin(np.pi * x ** 0.9) ** 1.4
+            phi += heel * L.smoothstep(a - 0.10, a + 0.25 * (b - a), t) * (1 - L.smoothstep(0.3, 0.95, x))
+            follow += np.outer(L.smoothstep(a - 0.05, b + 0.10, t), [dx / 2, 0, dz / 2])
+            mid = (a + b) / 2
+            load -= L.SG[s] * np.exp(-(((t - mid + 0.05) / (0.75 * (b - a))) ** 2))
+            low += np.exp(-(((t - b - 0.03) / 0.09) ** 2))
+        W0, P0 = W[:, IDX[f"foot_{s}"]], P[:, IDX[f"foot_{s}"]]
+        psi, _, _ = feet.split(W0)
+        rel, toes[s] = feet._rolling(s, phi)
+        flat, _ = feet._rolling(s, 0 * phi)
+        ankles[s] = P0 + move + rig.qrot(feet.yaw_quat(psi), rel - flat)
+        soles[s] = rig.qmul(W0, rig.axis_angle([1.0, 0, 0], np.radians(phi)))
+        ends = [(b, a + T if i == len(k) - 1 else None) for i, (_, a, b, _, _) in enumerate(k)]
+        starts = [m[1] for m in k] + [k[0][1] + T]
+        con[s] = [[b + T * r, starts[i + 1] + T * r] for r in range(-1, 3) for i, (b, _) in enumerate(ends)]
+        con[s] = [[max(0.0, a), min(3 * T, b)] for a, b in con[s] if b > 0 and a < 3 * T]
+    out = c.copy()
+    out.pelvis = out.pelvis + follow - follow.mean(0) + np.stack([sway * load, -dip * low, 0 * low], 1)
+    for s in "lr":
+        ankles[s] = ankles[s] - follow.mean(0)
+    return feet.legs(out, ankles, soles, toes), con
+
+
 def idle():
     """standing at ease, arms down"""
     c = loop_piece("77_02", 1.0, 6.0)
@@ -139,8 +178,9 @@ def idle_def():
     c = L.balance(c, 0.085)
     c = L.gaze(c, pitch=4, keep=0.5)
     c = alive(c, 1.35, 0.7, 0.02, 0.008, seed=2)
+    c, con = tread(c, [("r", .70, .95, -.15, .02), ("l", 1.01, 1.26, -.15, 0), ("l", 2.55, 2.80, .15, 0), ("r", 2.86, 3.11, .15, -.02)])
     c = hands(c, {"l": (0.60, 1.34, 0.44), "r": (0.57, 1.28, 0.47)}, DEF_FINGERS, DEF_PALM, pole=(0.35, -1, -0.35), noise=0.03, keep=0.25)
-    return finish("idle_def", c, grip=["open", "open"], source="CMU 140_07, arms by IK")
+    return finish("idle_def", c, contacts=con, grip=["open", "open"], source="CMU 140_07, arms by IK")
 
 
 def idle_def_high():
@@ -163,8 +203,9 @@ def idle_att():
     c = L.balance(c, 0.07, keep=0.5)
     c = L.gaze(c, pitch=3, keep=0.5)
     c = alive(c, 2.0, 0.8, 0.018, 0.004, seed=4)
+    c, con = tread(c, [("l", .45, .73, .13, .05), ("r", 1.35, 1.63, .14, -.02), ("r", 2.55, 2.83, -.14, .02), ("l", 3.25, 3.53, -.13, -.05)], sway=0.035)
     c = hands(c, {"l": (0.215, 1.20, 0.48), "r": (0.20, 1.15, 0.50)}, (0.0, 1.0, 0.8), (-0.75, -0.3, 0.75), pole=(0.8, -1, -0.45), noise=0.022, keep=0.12)
-    return finish("idle_att", c, grip=["open", "open"], source="CMU 140_06, arms by IK")
+    return finish("idle_att", c, contacts=con, grip=["open", "open"], source="CMU 140_06, arms by IK")
 
 
 def idle_gk():
@@ -175,8 +216,9 @@ def idle_gk():
     c = L.balance(c, 0.075, keep=0.5)
     c = L.gaze(c, pitch=2, keep=0.3)
     c = alive(c, 1.0, 0.5, 0.028, 0.013, seed=6)
+    c, con = tread(c, [("l", .40, .61, .14, 0), ("r", .67, .88, .14, .02), ("r", 2.35, 2.56, -.14, -.02), ("l", 2.62, 2.83, -.14, 0)], lift=0.03, sway=0.02)
     c = hands(c, {"l": (0.475, 1.60, 0.36), "r": (0.46, 1.56, 0.38)}, (0.22, 1.0, 0.12), (-0.1, -0.1, 1.0), pole=(0.55, -1, -0.15), noise=0.026, keep=0.1)
-    return finish("idle_gk", c, grip=["open", "open"], source="CMU 140_06, arms by IK")
+    return finish("idle_gk", c, contacts=con, grip=["open", "open"], source="CMU 140_06, arms by IK")
 
 
 ALL = [idle, idle_2, idle_tired, idle_att, idle_def, idle_def_high, idle_gk]

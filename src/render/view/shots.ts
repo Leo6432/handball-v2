@@ -29,6 +29,8 @@ export interface Shot {
   start(c: ShotContext): void;
   /** `t` = seconds since the start of the shot, `dt` = real time of this image */
   update(c: ShotContext, t: number, dt: number): CameraPose;
+  /** somebody has stood between the lens and the subject for a moment: time to show something else */
+  readonly spoiled?: boolean;
 }
 
 /** limits of the zone where a camera may stand: in front of the boards */
@@ -51,6 +53,30 @@ export function hidden(frame: FrameState, x: number, y: number, z: number, tx: n
     if (s.t > 0.02 && s.t < 0.98) cost += clamp01((0.6 - s.d) / 0.35) * 0.8;
   }
   return cost;
+}
+
+/**
+ * How much people between the lens and the subject fill the picture, now and a moment later. `half` = half of the width of the picture
+ * at one metre. Somebody close to the lens is worse than somebody close to the subject.
+ */
+function clutter(frame: FrameState, x: number, z: number, tx: number, tz: number, half: number, except: readonly number[]): number {
+  const d = Math.max(0.1, Math.hypot(tx - x, tz - z)), ux = (tx - x) / d, uz = (tz - z) / d;
+  let cost = 0;
+  const body = (px: number, pz: number) => {
+    const along = (px - x) * ux + (pz - z) * uz, across = Math.abs((pz - z) * ux - (px - x) * uz);
+    if (along > -0.4 && along < d * 0.86 && across < Math.max(0, along) * half + 0.5) cost += clamp01(1.25 - along / (d * 0.86)) * 0.45;
+  };
+  for (const p of frame.players) if (p.on && !except.includes(p.slot)) for (const t of [0, 0.8, 1.7]) body(p.x + p.vx * t, p.z + p.vz * t);
+  for (const r of frame.referees) for (const t of [0, 1.2]) body(r.x + r.vx * t, r.z + r.vz * t);
+  return cost;
+}
+
+/** counts the time during which a subject is hidden */
+class Patience {
+  private time = 0;
+  reset(): void { this.time = 0; }
+  update(blocked: boolean, dt: number): void { this.time = blocked ? this.time + dt : Math.max(0, this.time - dt * 0.5); }
+  get over(): boolean { return this.time > 0.3; }
 }
 
 /** smooth point followed by the lens */
@@ -101,6 +127,8 @@ export class CloseUp implements Shot {
   /** the camera walks with somebody who moves (near shots) */
   private readonly walk = new Follow();
   private readonly first = new THREE.Vector3();
+  private readonly patience = new Patience();
+  private slot = -1;
 
   constructor(readonly who: number | string, private readonly o: CloseUpOptions) { this.seed = typeof who === 'number' ? who + 1 : 21; }
 
@@ -118,7 +146,8 @@ export class CloseUp implements Shot {
   start(c: ShotContext): void {
     const s = this.subject(c).clone();
     const yaw = this.yaw(c) ?? -Math.PI / 2;
-    const slot = typeof this.who === 'number' ? this.who : c.frame.players.findIndex((q) => q.on && q.pid === this.who);
+    const slot = this.slot = typeof this.who === 'number' ? this.who : c.frame.players.findIndex((q) => q.on && q.pid === this.who);
+    this.patience.reset();
     const eyeY = this.o.eye ?? 1.6;
     if (this.o.near) {
       const a = yaw + (this.o.turn ?? 0.35), d = clamp(this.o.height / 2 / tanHalf(27), 1.25, 4.5);
@@ -128,7 +157,7 @@ export class CloseUp implements Shot {
       const place = (x: number, z: number) => {
         const d = Math.hypot(x - s.x, z - s.z);
         const face = Math.abs(wrapAngle(Math.atan2(z - s.z, x - s.x) - yaw));
-        const cost = Math.abs(d - 8.5) * 0.11 + (d < 3.2 ? 3 : 0) + Math.max(0, face - 0.45) * 1.25 + hidden(c.frame, x, eyeY, z, s.x, s.y - 0.15, s.z, [slot]) * 2.2;
+        const cost = Math.abs(d - 8.5) * 0.11 + (d < 3.2 ? 3 : 0) + Math.max(0, face - 0.45) * 1.25 + hidden(c.frame, x, eyeY, z, s.x, s.y - 0.15, s.z, [slot]) * 1.6 + clutter(c.frame, x, z, s.x, s.z, (this.o.height * c.aspect * 0.42) / d, [slot]);
         if (cost < best) { best = cost; this.from.set(x, eyeY, z); }
       };
       for (let x = -19; x <= 19; x += 2) { place(x, -EDGE_Z + 0.4); place(x, EDGE_Z - 0.9); }
@@ -158,8 +187,25 @@ export class CloseUp implements Shot {
     p.focus = Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z);
     p.aperture = this.o.aperture ?? (near ? 1.1 : 1);
     handheld(p, t, this.seed, near ? 0.8 : 1.5, c.calm);
+    this.patience.update(hidden(c.frame, p.x, p.y, p.z, s.x, s.y, s.z, [this.slot]) > 0.75, dt);
     return p;
   }
+
+  get spoiled(): boolean { return this.patience.over; }
+}
+
+/** the `count` athletes who stand closest together: a team spread over the whole court makes an empty picture */
+export function densest(frame: FrameState, slots: readonly number[], count: number): number[] {
+  const on = slots.filter((s) => frame.players[s]?.on);
+  if (on.length <= count) return on;
+  let best = Infinity, group = on.slice(0, count);
+  for (const s of on) {
+    const a = frame.players[s];
+    const near = on.map((o) => ({ o, d: Math.hypot(frame.players[o].x - a.x, frame.players[o].z - a.z) })).sort((x, y) => x.d - y.d).slice(0, count);
+    const size = near.reduce((sum, n) => sum + n.d, 0);
+    if (size < best) { best = size; group = near.map((n) => n.o); }
+  }
+  return group;
 }
 
 /** several people: a team that celebrates, a time-out; the frame contains them all */
@@ -170,8 +216,12 @@ export class GroupShot implements Shot {
   private readonly size = new Spring(4);
   private angle = 0;
   private distance = 8;
+  private slots: number[] = [];
+  private who: readonly (number | string)[];
+  private readonly patience = new Patience();
 
-  constructor(private readonly who: readonly (number | string)[], private readonly o: { eye: number; margin?: number; drift?: number; angle?: number; most?: number; aperture?: number }) {}
+  /** `most`: largest half width of the picture in metres; `pick`: shows only so many athletes, those who are together at that moment */
+  constructor(private readonly all: readonly (number | string)[], private readonly o: { eye: number; margin?: number; drift?: number; most?: number; aperture?: number; pick?: number }) { this.who = all; }
 
   private measure(c: ShotContext): { x: number; y: number; z: number; r: number } {
     let n = 0, x = 0, z = 0;
@@ -184,14 +234,18 @@ export class GroupShot implements Shot {
   }
 
   start(c: ShotContext): void {
+    const slots = this.all.filter((w): w is number => typeof w === 'number');
+    this.slots = this.o.pick ? densest(c.frame, slots, this.o.pick) : slots;
+    this.who = [...this.slots, ...this.all.filter((w) => typeof w !== 'number')];
     const m = this.measure(c);
     let best = Infinity;
-    if (this.o.angle !== undefined) this.angle = this.o.angle;
-    else for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2, x = m.x + Math.cos(a) * 9, z = m.z + Math.sin(a) * 9;
+    this.patience.reset();
+    this.distance = this.reach(m.r);
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, x = m.x + Math.cos(a) * this.distance, z = m.z + Math.sin(a) * this.distance;
       const out = Math.max(0, Math.abs(x) - EDGE_X) + Math.max(0, Math.abs(z) - EDGE_Z);
       const faces = this.who.reduce<number>((sum, id) => { const f = typeof id === 'number' ? c.frame.players[id] : null; return sum + (f ? Math.max(0, -Math.cos(a - f.yaw)) : 0); }, 0) / this.who.length;
-      const cost = out * 0.4 + faces * 1.4 + hidden(c.frame, x, 1.6, z, m.x, 1.4, m.z, this.who.filter((w): w is number => typeof w === 'number'));
+      const cost = out * 0.7 + faces * 1.4 + clutter(c.frame, x, z, m.x, m.z, (m.r * 1.1) / this.distance, this.slots) * 1.3;
       if (cost < best) { best = cost; this.angle = a; }
     }
     this.look.set(m.x, m.y, m.z); this.size.set(m.r);
@@ -201,15 +255,20 @@ export class GroupShot implements Shot {
     const p = this.pose, m = this.measure(c);
     const at = this.look.step(m.x, m.y, m.z, 2.2, dt), r = this.size.step(m.r, 1.4, dt);
     const a = this.angle + (this.o.drift ?? 0.05) * t * (c.calm ? 0.4 : 1);
-    this.distance = clamp(r * 2.6, 3.6, 13);
+    this.distance = this.reach(r);
     p.x = clamp(at.x + Math.cos(a) * this.distance, -EDGE_X, EDGE_X); p.y = this.o.eye; p.z = clamp(at.z + Math.sin(a) * this.distance, -EDGE_Z, EDGE_Z);
     aimAt(p, at.x, at.y + 0.1, at.z);
     const d = Math.hypot(at.x - p.x, at.z - p.z);
     p.fov = clamp(fovOfTan(Math.max((r * (this.o.margin ?? 1.1)) / c.aspect, 1.25) / d), 12, 62);
     p.focus = d; p.aperture = this.o.aperture ?? 0.7;
     handheld(p, t, 11, 1.1, c.calm);
+    // somebody who walks close in front of the lens
+    this.patience.update(c.frame.players.some((q) => q.on && !this.slots.includes(q.slot) && Math.hypot(q.x - p.x, q.z - p.z) < 1.7 && (q.x - p.x) * (at.x - p.x) + (q.z - p.z) * (at.z - p.z) > 0), dt);
     return p;
   }
+
+  private reach(r: number): number { return clamp(r * 2.6, 3.6, 13); }
+  get spoiled(): boolean { return this.patience.over; }
 }
 
 /** the camera travels along the line of a team, face after face */

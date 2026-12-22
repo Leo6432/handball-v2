@@ -12,14 +12,16 @@ Writes data/raw/lnh.json (schema: docs/DATA.md, section 2).
 Every page is cached under $HANDBALL_CACHE/lnh/, so a second run needs no network.
 
 Sources
-  www.lnh.fr         squads, shirt numbers, birth dates, heights, weights, statistics,
-                     official index "Score LNH", arenas, standings
-  *.wikipedia.org    accents in names, throwing hand, national team caps, club colours, coaches
+  www.lnh.fr         squads, shirt numbers, birth dates, heights, weights, statistics, official index
+                     "Score LNH", arenas, standings, photos on which the kits were read
+  *.wikipedia.org    accents in names, throwing hand, other positions, national team caps, club colours
+  Facts that a page states wrongly or not at all are in the tables FIXES, NAMES, NATIONAL_TEAMS and CLUBS.
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -225,7 +227,9 @@ def squad(team_id, season):
             cut = len(words)
             while cut > 0 and (is_upper(words[cut - 1]) or words[cut - 1] == "-"):
                 cut -= 1
-            picture = re.search(r"-(\d+)-\d+\.\w+\)", str(card.select_one(".col-picture")))
+            address = re.search(r"url\(([^)]+)\)", str(card.select_one(".col-picture")))
+            address = address.group(1) if address and "silhouette" not in address.group(1) else None
+            picture = re.search(r"-(\d+)-\d+\.\w+$", address or "")
             players.append({
                 "slug": slug,
                 "id": picture.group(1) if picture else None,
@@ -235,10 +239,12 @@ def squad(team_id, season):
                 "pos": role,
                 "pro": "professionnelle" in title.lower(),
                 "section": title,
+                "photo": address,
             })
     return staff, players
 
 
+@functools.lru_cache(maxsize=None)
 def player_page(slug):
     try:
         d = soup(lnh_page(f"player_{slug}", f"daikin-starligue/joueurs/{slug}"))
@@ -330,6 +336,7 @@ def full_table(kind, univers, season, orderby):
     return rows
 
 
+@functools.lru_cache(maxsize=None)
 def standings(univers, season):
     league = {"starligue": "daikin-starligue", "proligue": "proligue"}[univers]
     body = lnh_ajax(
@@ -528,6 +535,7 @@ def plain(value):
     return " ".join(value.replace("&nbsp;", " ").split())
 
 
+@functools.lru_cache(maxsize=None)
 def fold(name):
     """'Løvkvist' -> 'lovkvist': comparison key without accents, spaces and hyphens."""
     name = name.lower()
@@ -615,20 +623,26 @@ def wiki_box(lang, page):
     return boxes[0] if boxes else None
 
 
+@functools.lru_cache(maxsize=None)
+def words(name):
+    """'Ian Tarrafeta (handball)' -> ('iantarrafeta', {'ian', 'tarrafeta'})"""
+    name = re.sub(r"\s*\(.*\)$", "", name)
+    return fold(name), frozenset(fold(w) for w in re.split(r"[\s-]+", name) if len(fold(w)) > 2)
+
+
 def same_name(player, title):
     """True if a page title and a league name share the family name ('Ian Tarrafeta' = 'Ian TARRAFETA SERRANO')."""
-    title = re.sub(r"\s*\(.*\)$", "", title)
-    ours = {fold(w) for w in re.split(r"[\s-]+", f"{player['first']} {player['last']}") if len(fold(w)) > 2}
-    theirs = {fold(w) for w in re.split(r"[\s-]+", title) if len(fold(w)) > 2}
-    return len(ours & theirs) >= 2 or fold(title) == fold(f"{player['first']} {player['last']}")
+    (name, ours), (other, theirs) = words(f"{player['first']} {player['last']}"), words(title)
+    return len(ours & theirs) >= 2 or name == other
 
 
 def wiki_titles(player, line, extra):
-    """Titles worth asking for: the link of the club page, the plain name, links seen on foreign club pages."""
+    """Titles worth asking for: the link of the club page, the plain and the usual name, links seen on foreign club pages."""
     name = nice(f"{player['first']} {player['last']}")
+    usual = " ".join(NAMES[player["slug"]]) if player["slug"] in NAMES else None
     first, last = nice(player["first"]).split(), nice(player["last"]).split()
     short = f"{first[0]} {last[0]}" if first and len(last) > 1 and len(last[0]) > 3 else None
-    return [t for t in dict.fromkeys([line and line["title"], name, short, *extra]) if t]
+    return [t for t in dict.fromkeys([line and line["title"], name, usual, short, *extra]) if t]
 
 
 def wiki_index():
@@ -765,6 +779,548 @@ def metres(value):
     return int(match.group(1)) if match else None
 
 
+HANDS = {
+    "de": (r"\bLinkshänder\b", r"\bRechtshänder\b"),
+    "fr": (r"\bgaucher\b", r"\bdroitier\b"),
+    "en": (r"\bleft-hand(?:er|ed)\b", r"\bright-hand(?:er|ed)\b"),
+}
+
+
+def wiki_hand(lang, page):
+    """Throwing hand: infobox of de.wikipedia, else a word of the article that describes the player."""
+    stated = plain(wiki_box(lang, page).get("wurfhand")).lower() if lang == "de" else ""
+    if stated.startswith(("link", "recht")):
+        return "L" if stated[0] == "l" else "R"
+    left, right = (re.search(pattern, page["text"], flags=re.I) for pattern in HANDS[lang])
+    return "L" if left and not right else "R" if right and not left else None
+
+
+# --------------------------------------------------------------------------- facts checked by hand (December 2026)
+
+COUNTRIES = {
+    "France": "FRA", "Espagne": "ESP", "Portugal": "POR", "Danemark": "DEN", "Croatie": "CRO", "Suède": "SWE",
+    "Slovénie": "SLO", "Tunisie": "TUN", "Serbie": "SRB", "Bosnie": "BIH", "Pologne": "POL", "Ukraine": "UKR",
+    "Brésil": "BRA", "Belgique": "BEL", "Hongrie": "HUN", "Islande": "ISL", "Norvège": "NOR", "Italie": "ITA",
+    "Cuba": "CUB", "Égypte": "EGY", "Pays-Bas": "NED", "Algérie": "ALG", "Grèce": "GRE", "Géorgie": "GEO",
+    "Argentine": "ARG", "Suisse": "SUI", "Biélorussie": "BLR", "Finlande": "FIN", "Monténégro": "MNE", "Japon": "JPN",
+}
+
+# Senior national team, when it is not the nationality printed by lnh.fr (Wikipedia: squads, infoboxes).
+NATIONAL_TEAMS = {
+    "noam-leopold": "SUI", "nemanja-ilic": "SRB", "mohammad-sanad": "EGY", "jean-pierre-dupoux": "BRA",
+    "nicolas-bono": "ARG", "igor-mandic": "BIH", "edmilson-araujo": "CPV", "mehdi-harbaoui": "TUN",
+}
+
+# Values that are wrong or missing on lnh.fr.
+FIXES = {
+    "luka-peric": {"height": 195, "weight": 86},  # height and weight swapped on lnh.fr
+    "gabriel-cavalcanti": {"height": 197, "weight": 103},  # height and weight swapped on lnh.fr
+    "alexandre-tritta": {"height": 187},  # "18 cm" on lnh.fr; fr.wikipedia
+    # dead pages on lnh.fr; de.wikipedia
+    "antonio-areia": {"nat": "POR", "born": WIKI_ONLY["antonio-areia"], "height": 190, "pos": "RW"},  # "ailier gauche" on lnh.fr
+    "pol-valera-rovira": {"nat": "ESP", "born": WIKI_ONLY["pol-valera-rovira"], "height": 187},
+    # dead page on lnh.fr; squad sheet of Belgium at the 2023 world championship (ihf.info)
+    "raphael-kotters": {"nat": "BEL", "born": "2001-01-21", "height": 194, "weight": 98},
+}
+
+# lnh.fr has no accents on capital letters and prints full legal names: usual names, with their accents, as written by
+# Wikipedia (articles, squad tables). Not found there, spelled as in the language of the player: Giménez, Jørgensen.
+NAMES = {
+    "bjarki-mar-elisson-3253": ("Bjarki Már", "Elísson"),
+    "mathieu-grebille": ("Mathieu", "Grébille"),
+    "luka-karabatic": ("Luka", "Karabatić"),
+    "mikkel-lovkvist": ("Mikkel", "Løvkvist"),
+    "mateo-maras": ("Mateo", "Maraš"),
+    "emil-mellegard": ("Emil", "Mellegård"),
+    "wallem-konrad-peleka": ("Wallem", "Peleka"),
+    "ferran-sole-sala": ("Ferran", "Solé"),
+    "ayyoub-abdi": ("Ayoub", "Abdi"),
+    "mateja-dodic": ("Mateja", "Dodić"),
+    "imanol-garciandia-alustiza": ("Imanol", "Garciandia"),
+    "kauldi-odriozola-yeregui": ("Kauldi", "Odriozola"),
+    "rok-ovnicek": ("Rok", "Ovniček"),
+    "luka-peric": ("Luka", "Perić"),
+    "ivan-pesic": ("Ivan", "Pešić"),
+    "ian-tarrafeta-serrano": ("Ian", "Tarrafeta"),
+    "andre-wenkegheu-tchambou": ("André", "Wenkegheu"),
+    "david-balaguer-romeu": ("David", "Balaguer"),
+    "agustin-casado-marcelo": ("Agustín", "Casado"),
+    "hugo-bryan-monte-dos-santos": ("Bryan", "Monte"),
+    "rogerio-moraes-ferreira": ("Rogério", "Moraes"),
+    "pol-valera-rovira": ("Pol", "Valera"),
+    "arnau-garcia": ("Arnau", "García"),
+    "matej-hrstic": ("Matej", "Hrstić"),
+    "jenilson-varela-monteiro": ("Jenilson", "Varela"),
+    "matic-groselj": ("Matic", "Grošelj"),
+    "sveinn-johannsson": ("Sveinn", "Jóhannsson"),
+    "emilien-peyronnet": ("Émilien", "Peyronnet"),
+    "queido-traore": ("Queido", "Traoré"),
+    "lucas-vanegue": ("Lucas", "Vanègue"),
+    "loan-felix-andrieu": ("Loan", "Félix-Andrieu"),
+    "sergio-perez-manzanares": ("Sergio", "Pérez Manzanares"),
+    "jorge-perez-molina": ("Jorge", "Pérez Molina"),
+    "miguel-jose-soares-neves": ("Miguel", "Neves"),
+    "nicolas-bono": ("Nicolás", "Bono"),
+    "andrea-guillaume": ("Andréa", "Guillaume"),
+    "nemanja-ilic": ("Nemanja", "Ilić"),
+    "uros-kojadinovic": ("Uroš", "Kojadinović"),
+    "goncalo-martins-vieira": ("Gonçalo", "Martins"),
+    "enej-slatinek-jovicic": ("Enej", "Slatinek Jovičić"),
+    "raphael-kotters": ("Raphael", "Kötters"),
+    "antoine-leger": ("Antoine", "Léger"),
+    "joze-baznik": ("Jože", "Baznik"),
+    "lucas-de-breteche": ("Lucas", "de La Bretèche"),
+    "paul-louis-guiraudou": ("Paul-Louis", "Guiraudou"),
+    "vanja-ilic": ("Vanja", "Ilić"),
+    "daniel-mendes-das-neves": ("Daniel", "Mendes das Neves"),
+    "robin-molinie": ("Robin", "Molinié"),
+    "adam-nagy": ("Ádám", "Nagy"),
+    "mouhamadou-sidibe": ("Mouhamadou", "Sidibé"),
+    "magnus-sondena": ("Magnus", "Søndenå"),
+    "alexiou-stavros": ("Stavros", "Alexiou"),  # first and last names swapped on lnh.fr
+    "josep-folques-ortiz": ("Josep", "Folqués"),
+    "federico-gimenez": ("Federico", "Giménez"),
+    "asier-nieto-marcos": ("Asier", "Nieto"),
+    "mate-sunjic": ("Mate", "Šunjić"),
+    "theo-fradet": ("Théo", "Fradet"),
+    "harun-hodzic": ("Harun", "Hodžić"),
+    "mate-onodi-janoskuti": ("Máté", "Ónodi-Jánoskúti"),
+    "remi-peyre": ("Rémi", "Peyre"),
+    "gueric-vincent": ("Guéric", "Vincent"),
+    "miljan-ivanovic": ("Miljan", "Ivanović"),
+    "tobias-jorgensen": ("Tobias", "Jørgensen"),
+    "igor-mandic": ("Igor", "Mandić"),
+    "gautier-crepel": ("Gautier", "Crépel"),
+    "diogo-de-abreu-oliveira": ("Diogo", "Oliveira"),
+    "alejandro-romero-carreras": ("Alejandro", "Romero"),
+    "timothe-riss": ("Timothé", "Riss"),
+    "edmilson-araujo": ("Edmilson", "Araújo"),
+    "edouard-kempf": ("Édouard", "Kempf"),
+    "yvan-verin": ("Yvan", "Vérin"),
+    "francisco-de-almeida-tavares": ("Francisco", "Tavares"),
+    "nikola-matovic": ("Nikola", "Matović"),
+    "milos-orbovic": ("Miloš", "Orbović"),
+    "zoran-radic": ("Zoran", "Radić"),
+    "antonio-areia": ("António", "Areia"),
+    "fares-ghoul": ("Farès", "Ghoul"),
+    "milos-mocevic": ("Miloš", "Močević"),
+    "hanser-michel-rodriguez": ("Hanser Michel", "Rodríguez"),
+    "tomas-simoes-valente-estevao-van-zeller": ("Tomás", "Van-Zeller"),
+}
+
+# Captains named by the squad tables of fr.wikipedia and still at the club.
+CAPTAINS = {
+    "luka-karabatic", "valentin-porte", "matej-hrstic", "queido-traore", "johannes-marescot", "gabriel-loesch",
+    "teo-egermann", "quentin-minel", "jordan-allais",
+}
+
+def kit(shirt, number, pattern="plain", shirt2=None, accent=None, sleeves=None, shorts=None, socks=None, note=None):
+    """A kit of docs/DATA.md, section 3, plus the colour of the sleeves and a note. None: not seen on any photo."""
+    entry = {"shirt": shirt, "shirt2": shirt2, "accent": accent, "sleeves": sleeves or shirt, "shorts": shorts, "socks": socks,
+             "number": number, "pattern": pattern}
+    return {**entry, "note": note} if note else entry
+
+
+# Clubs in December 2026.
+#   coach    staff list of lnh.fr, checked with the press
+#   hall     main hall, first one of the club page of lnh.fr (its capacity is read there)
+#   colors   colours stated by the infobox of fr.wikipedia, main colour of the present shirt first
+#   kits     seen on the official portraits and match photos of 2026-27 published by lnh.fr: the design is right, the
+#            shade is a reading on a photo. gkAway: second shirt of the goalkeepers. third: other shirt worn this season.
+BLACK, WHITE = "#17171a", "#ffffff"
+CLUBS = {
+    "psg": {
+        "name": "Paris Saint-Germain Handball", "short": "Paris SG", "abbr": "PSG", "city": "Paris",
+        "coach": "Stefan Madsen", "hall": ("Stade Pierre-de-Coubertin", "Paris"),
+        "colors": ["#005096", "#d32a31", "#ffffff"],
+        "kits": {
+            "home": kit("#1440c0", WHITE, "center", "#c4101a", WHITE, shorts="#1440c0", socks=WHITE, note="red band edged with white"),
+            "away": kit(WHITE, "#1c2145", "center", "#933573", "#1c2145", shorts=WHITE, socks=WHITE,
+                        note="band from red to violet; number white on the band, navy to red on the back"),
+            "gk": kit("#dd7a48", WHITE, "chevron", "#f3cd6c", note="thin zigzag lines"),
+            "gkAway": kit("#02a072", WHITE, "chevron", "#a6e04a", note="thin zigzag lines"),
+        },
+    },
+    "nantes": {
+        "name": "HBC Nantes", "short": "Nantes", "abbr": "NAN", "city": "Nantes",
+        "coach": "Grégory Cojean", "hall": ("H Arena", "Nantes"),
+        "colors": ["#7a32a8", "#fee037", "#490533"],
+        "kits": {
+            "home": kit("#7a32a8", "#f7dc00", "gradient", "#a45bd4", "#f7dc00", shorts="#7a32a8", socks=WHITE, note="paint splashes, dark to light violet"),
+            "away": kit(WHITE, "#1c1c20", "gradient", "#e6e8e4", "#1c1c20", shorts=WHITE, socks=WHITE, note="very light grey splashes"),
+            "gk": kit("#f7db00", "#2f2f2f", accent="#2f2f2f", shorts=BLACK),
+            "third": kit("#5a2a94", WHITE, "stripes", "#f7dc00", "#f7dc00", shorts="#5a2a94", socks=WHITE,
+                         note="thin yellow pinstripes; big matches at Neodif XXL"),
+        },
+    },
+    "montpellier": {
+        "name": "Montpellier Handball", "short": "Montpellier", "abbr": "MHB", "city": "Montpellier",
+        "coach": "Érick Mathé", "hall": ("FDI Stadium", "Montpellier"),
+        "colors": ["#004080", "#ffffff", "#6eb0ec"],
+        "kits": {
+            "home": kit("#283757", WHITE, accent="#659cd5", shorts="#283757", socks=BLACK, note="sky blue cuffs and hems"),
+            "away": kit(WHITE, "#dc6d07", accent="#dc6d07", shorts=WHITE, socks=BLACK, note="orange cuffs"),
+            "gk": kit("#f18e4a", WHITE, shorts=BLACK),
+            "gkAway": kit("#dc9fc4", WHITE, accent="#c4418f", shorts=BLACK),
+            "third": kit("#5a343f", WHITE, "stripes", "#4c2b35", WHITE, shorts="#4c2b35", socks=BLACK, note="burgundy, tone on tone pinstripes, white cuffs"),
+        },
+    },
+    "limoges": {
+        "name": "Limoges Handball", "short": "Limoges", "abbr": "LIM", "city": "Limoges",
+        "coach": "Alberto Entrerríos", "hall": ("Palais des sports de Beaublanc", "Limoges"),
+        "colors": ["#174485", "#f23436", "#ffffff"],
+        "kits": {
+            "home": kit("#0a5c9e", WHITE, "gradient", "#0d161f", "#d5575e", shorts="#0d1117", socks=WHITE,
+                        note="marbled all over: blue, black and salmon red swirls"),
+            "away": None,
+            "gk": kit("#fc3e3b", WHITE, "sides", "#322a3c", shorts=BLACK),
+            "gkAway": kit("#5fb0b4", WHITE, shorts=BLACK),
+        },
+    },
+    "chambery": {
+        "name": "Chambéry Savoie Mont-Blanc Handball", "short": "Chambéry", "abbr": "CHY", "city": "Chambéry",
+        "coach": "Asier Antonio", "hall": ("Le Phare Grand Chambéry", "Chambéry"),
+        "colors": ["#212123", "#f6dc12", "#ffffff"],
+        "kits": {
+            "home": kit("#232427", WHITE, "plain", "#ecd80e", "#ecd80e", shorts="#1c1e23", socks=BLACK, note="yellow graffiti lines all over the shirt"),
+            "away": kit(WHITE, BLACK, "sides", BLACK, "#ecd80e", sleeves="#2a2a2c", shorts=WHITE, socks=WHITE,
+                        note="sleeves covered with black and white drawings"),
+            "gk": kit("#fce0e2", "#1c1c1e", "gradient", "#fbbdbb", shorts=BLACK),
+            "gkAway": kit("#17a035", WHITE, shorts=BLACK),
+        },
+    },
+    "saint-raphael": {
+        "name": "Saint-Raphaël Var Handball", "short": "Saint-Raphaël", "abbr": "SRA", "city": "Saint-Raphaël",
+        "coach": "Benjamin Braux", "hall": ("Palais des sports Jean-François-Krakowski", "Saint-Raphaël"),
+        "colors": ["#152848", "#f3d211", "#e64a48"],
+        "kits": {
+            "home": kit("#114785", "#ffda61", accent="#e64a48", shorts="#114785", socks=WHITE, note="thin yellow drawings, red cuffs and hems"),
+            "away": kit(WHITE, "#7b2238", accent="#e3b24a", note="black and yellow collar"),
+            "gk": kit("#ebb037", "#1e2323", shorts=BLACK),
+        },
+    },
+    "toulouse": {
+        "name": "Fenix Toulouse Handball", "short": "Toulouse", "abbr": "TOU", "city": "Toulouse",
+        "coach": "Danijel Anđelković", "hall": ("Palais des sports André-Brouat", "Toulouse"),
+        "colors": ["#0f3e5a", "#ffffff", "#109eda"],
+        "kits": {
+            "home": kit(WHITE, "#244963", "stripes", "#dfe6ec", "#109eda", shorts=WHITE, socks=WHITE,
+                        note="thin navy (#26527a) pinstripes, shirt2 is their blend with white; navy and sky blue cuffs"),
+            "away": None,
+            "gk": kit("#ed1a7f", WHITE, accent="#31486c"),
+        },
+    },
+    "tremblay": {
+        "name": "Tremblay Handball", "short": "Tremblay", "abbr": "TRE", "city": "Tremblay-en-France",
+        "coach": "Chérif Hamani", "hall": ("Palais des sports", "Tremblay-en-France"),
+        "colors": ["#0837af", "#fad600", "#ffffff"],
+        "kits": {
+            "home": kit("#0a49d4", "#f9b842", "stripes", "#011e60", "#f9b842", shorts="#0a49d4",
+                        note="navy pinstripes and thin light blue waves; three yellow stripes on the shoulders"),
+            "away": kit(WHITE, "#0b5fc6", accent="#f3ad2c", shorts=WHITE, socks=WHITE, note="blue and yellow shoulder stripes"),
+            "gk": kit("#f0a034", "#16223f", accent="#16223f"),
+        },
+    },
+    "aix": {
+        "name": "Provence Aix Université Club", "short": "Aix", "abbr": "AIX", "city": "Aix-en-Provence",
+        "coach": "Eduard Fernández Roura", "hall": ("Arena du Pays d'Aix", "Aix-en-Provence"),
+        "colors": ["#1a222d", "#b59c64", "#ffffff"],
+        "kits": {
+            "home": kit("#1a2027", WHITE, "sides", "#c4ae80", "#e20f0d", shorts="#14181e", socks=BLACK,
+                        note="gold sides and shoulder stripes, red and yellow cuffs"),
+            "away": kit(WHITE, "#221c19", accent="#c4ae80", shorts=WHITE, socks=WHITE, note="gold shoulder stripes"),
+            "gk": kit("#78bdf2", WHITE),
+        },
+    },
+    "cesson-rennes": {
+        "name": "Cesson Rennes Métropole HB", "short": "Cesson-Rennes", "abbr": "CES", "city": "Cesson-Sévigné",
+        "coach": "Yann Lemaire", "hall": ("Glaz Arena", "Cesson-Sévigné"),
+        "colors": ["#141944", "#f881a7", "#ffffff"],
+        "kits": {
+            "home": kit("#1f2252", WHITE, "plain", WHITE, "#f881a7", shorts="#1a1b2c", socks=WHITE,
+                        note="five thin white hoops, only at the bottom of the shirt"),
+            "away": kit(WHITE, "#17255f", "shoulders", "#fa8ac5", "#17255f", shorts=WHITE),
+            "gk": kit("#ff4582", WHITE, shorts=BLACK),
+            "gkAway": kit("#86d238", BLACK, shorts=BLACK),
+        },
+    },
+    "nimes": {
+        "name": "USAM Nîmes Gard", "short": "Nîmes", "abbr": "NIM", "city": "Nîmes",
+        "coach": "Guillaume Saurina", "hall": ("Le Parnasse", "Nîmes"),
+        "colors": ["#2b982d", "#ffffff", "#2b2826"],
+        "kits": {
+            "home": kit("#62ae56", "#1c211b", "shoulders", "#2b2826", "#2b2826", sleeves="#2b2826", shorts="#62ae56", socks=BLACK),
+            "away": kit(WHITE, "#0a4a42", "shoulders", "#0a4a42", "#0a4a42", sleeves="#0a4a42", shorts=WHITE, socks=WHITE),
+            "gk": kit("#e4f776", "#1c211b", shorts="#1c211b"),
+        },
+    },
+    "selestat": {
+        "name": "Sélestat Alsace Handball", "short": "Sélestat", "abbr": "SEL", "city": "Sélestat",
+        "coach": "Laurent Busselier", "hall": ("Centre sportif intercommunal", "Sélestat"),
+        "colors": ["#57007f", "#ffa000", "#ffffff"],
+        "kits": {
+            "home": kit("#5440a8", WHITE, accent="#fe8c41", shorts="#5440a8", socks=WHITE, note="orange cuffs and hems"),
+            "away": kit(WHITE, "#14304a", accent="#fe8c41", shorts=WHITE, socks=WHITE, note="orange cuffs and hems"),
+            "gk": kit("#fea85c", "#433775", accent=WHITE, shorts=BLACK),
+        },
+    },
+    "dunkerque": {
+        "name": "Dunkerque Handball Grand Littoral", "short": "Dunkerque", "abbr": "DUN", "city": "Dunkerque",
+        "coach": "Yohann Delattre", "hall": ("Stades de Flandres", "Dunkerque"),
+        "colors": ["#1a1b29", "#deb935", "#195ec3"],
+        "kits": {
+            "home": kit("#20222c", WHITE, "sash", "#1a56b9", "#1a56b9", shorts="#1c1e25", note="blue light trails across the shirt"),
+            "away": kit(WHITE, "#10224c", accent="#10224c", shorts=WHITE, socks=WHITE),
+            "gk": kit("#e5b37f", WHITE, shorts=BLACK),
+            "gkAway": kit("#3fa3a8", WHITE, shorts=BLACK),
+        },
+    },
+    "chartres": {
+        "name": "C'Chartres Métropole Handball", "short": "Chartres", "abbr": "CHA", "city": "Chartres",
+        "coach": "Thierry Anti", "hall": ("Le Colisée", "Chartres"),
+        "colors": ["#1f224f", "#96c6ea", "#ffffff"],
+        "kits": {
+            "home": kit("#2b3b7c", WHITE, "shoulders", "#4ca4df", "#68baf6", sleeves="#3f78b4", shorts="#2b3b7c",
+                        note="stained glass drawings on the shoulders and sleeves"),
+            "away": kit(WHITE, "#1f2c5e", accent="#a9d6f2", sleeves="#e2f1fb", shorts=WHITE, socks=WHITE),
+            "gk": kit("#fb0230", WHITE),
+        },
+    },
+    "saran": {
+        "name": "Saran Loiret Handball", "short": "Saran", "abbr": "SAR", "city": "Saran",
+        "coach": "Luís Cruz", "hall": ("Palais des sports Jean-Ros", "Orléans"),
+        "colors": ["#0565c0", "#ccb43d", "#000b37"],
+        "kits": {
+            "home": kit("#0159b5", WHITE, "center", "#01377f", WHITE),
+            "away": kit(WHITE, "#1c2a3c", "stripes", "#f3ead8", "#e6b04a", shorts=WHITE, socks=WHITE,
+                        note="thin gold pinstripes, shirt2 is their blend with white; gold cuffs"),
+            "gk": kit("#efbe45", "#5f2565", "sides", "#732e81", "#d52d38"),
+        },
+    },
+    "caen": {
+        "name": "Caen Handball", "short": "Caen", "abbr": "CAE", "city": "Caen",
+        "coach": "Sébastien Quintallet", "hall": ("Palais des sports Caen la Mer", "Caen"),
+        "colors": ["#d90404", "#f4cd2a", "#000000"],
+        "kits": {
+            "home": kit("#e00511", "#fed602", "sides", "#f9be00", "#f9be00", sleeves="#e00511", shorts="#c0060f", socks=WHITE,
+                        note="yellow drawing of a Viking from the belly to one side"),
+            "away": None,
+            "gk": kit("#fdb301", "#ff3e30", accent="#f95e26", shorts=BLACK),
+        },
+    },
+}
+
+# --------------------------------------------------------------------------- data/raw/lnh.json
+
+ORDER = ["GK", "LW", "LB", "CB", "RB", "RW", "PV"]
+URLS = [
+    LNH + "daikin-starligue/clubs", LNH + "daikin-starligue/classement", LNH + "proligue/classement",
+    LNH + "daikin-starligue/stats/joueurs", LNH + "daikin-starligue/stats/gardiens", LNH + "daikin-starligue/news",
+    *("https://fr.wikipedia.org/wiki/" + urllib.parse.quote(t.replace(" ", "_")) for t in (WIKI_SEASON, *WIKI_CLUBS.values())),
+    "https://de.wikipedia.org/", "https://en.wikipedia.org/",
+    "https://www.ihf.info/sites/default/files/competitions/7056e0a8-af84-4726-82cd-026a1e3a0562/pdf/Provisional/BEL.pdf",
+]
+NOTES = [
+    "Squads as shown by lnh.fr on 2026-12-22: professionals, plus training centre players (academy: true) with 30 minutes or more "
+    "in the league in 2026-27. Players who left during the season are not listed.",
+    "index = 'score LNH moyen' of the player page: average of the official marks over the match sheets. detail.indexTotal = their sum. "
+    "The league does not publish its formula; blocks are not part of it.",
+    "matches = match sheets of the competition (a goalkeeper who stayed on the bench counts); detail.played = matches with playing "
+    "time; detail.minutes = playing time of the season; detail.minutesPerMatch = minutes / matches.",
+    "comp is starligue or proligue (second division). A player without any line for a season was not in these two leagues.",
+    "The statistics are sums of the match sheets. They are equal to the public tables, except blocks, which the totals of the site "
+    "count wrongly.",
+    "Goalkeepers: saves / (saves + detail.conceded) = savePct; savesOn7m = saves on 7 m throws out of detail.sevenFaced. Their own "
+    "7 m goals and blocks are not published: null.",
+    "Field players: detail.sevenWon = 7 m throws won, detail.stops = 'neutralisations' (attacks stopped by a legal foul), "
+    "detail.twoMinWon = 2-minute suspensions won.",
+    "hand is null when no source states it. nat = senior national team when it differs from the nationality printed by lnh.fr.",
+    "caps and natGoals come from Wikipedia (record with the most caps among fr, de and en) and can be some months old.",
+    "full = full name printed by the league, when it differs. Another source can use it: join on club and birth date.",
+    "photo = official portrait of the season, a hint for skin, hair and beard only (copyright of the league: do not redistribute).",
+    "kits were read on photos of the season 2026-27: the design is right, the shades are approximate. null = never seen.",
+]
+
+
+def total(rows, label):
+    return sum(number(row.get(label)) or 0 for row in rows)
+
+
+def total_pair(rows, label):
+    """Sums of the two sides of '4 / 8'."""
+    pairs = [pair(row.get(label)) for row in rows]
+    return sum(a or 0 for a, _ in pairs), sum(b or 0 for _, b in pairs)
+
+
+def stat_line(ident, slug, season, univers):
+    """One line of `stats`: sums of the match sheets (the totals printed by the site are wrong for blocks only)."""
+    try:
+        tab = season_tab(ident, slug, season, univers)
+    except Missing:
+        return None
+    # without any match in this competition the site answers with the sum of the other competitions
+    if tab["selected"].get("univers") != UNIVERS[univers] or not tab["rows"]:
+        return None
+    rows = tab["rows"]
+    keeper = "total arrêts" in rows[0]
+    played = [seconds(row.get("Temps jeu")) or 0 for row in rows]
+    goals, shots = total_pair(rows, "buts" if keeper else "total buts")
+    seven_goals, seven_shots = total_pair(rows, "buts jet de 7 mètres")
+    saves, faced = total_pair(rows, "total arrêts")
+    seven_saves, seven_faced = total_pair(rows, "arrêts jet de 7 mètres")
+    line = {
+        "season": season, "comp": univers, "matches": len(rows), "goals": goals, "shots": shots,
+        "sevenGoals": None if keeper else seven_goals, "sevenShots": None if keeper else seven_shots,
+        "assists": total(rows, "dernière passe"), "turnovers": total(rows, "pertes balles"),
+        "steals": total(rows, "ballons récupérés *"), "blocks": None if keeper else total(rows, "tirs adverses contrés"),
+        "twoMin": total(rows, "2 min"),
+        "saves": saves if keeper else None, "savePct": round(100 * saves / faced, 1) if keeper and faced else None,
+        "savesOn7m": seven_saves if keeper else None,
+        "index": number(tab["totals"].get("scores LNH moyen")), "indexName": "Score LNH",
+        "detail": {
+            "minutes": round(sum(played) / 60), "played": sum(1 for p in played if p),
+            "minutesPerMatch": round(sum(played) / 60 / len(rows), 1),
+            "indexTotal": round(sum(number(row.get("score LNH")) or 0 for row in rows), 1),
+            "twoMinWon": total(rows, "2 min provoquées"), "yellow": total(rows, "avert."),
+            "red": sum(1 for row in rows if row.get("disq.", "").upper() not in ("", "0", "NON")),
+        },
+    }
+    if keeper:
+        line["detail"].update({"conceded": faced - saves, "shotsFaced": faced, "sevenFaced": seven_faced})
+    else:
+        line["detail"].update({"sevenWon": total(rows, "jets de 7 mètres provoqués"), "stops": total(rows, "neutralisations")})
+    return line
+
+
+def between(value, low, high):
+    return value if value is not None and low <= value <= high else None
+
+
+def build_player(player, pages):
+    """One entry of `players`. pages: {lang: Wikipedia page}"""
+    slug = player["slug"]
+    page, fix = player_page(slug), FIXES.get(slug, {})
+    info = page["info"]
+    ident = page["id"] or player["id"]
+    boxes = {lang: wiki_box(lang, p) for lang, p in pages.items()}
+    full = f"{nice(player['first'])} {nice(player['last'])}"
+    first, last = NAMES.get(slug) or (nice(player["first"]), nice(player["last"]))
+    position = fix.get("pos") or POSITIONS[player["pos"]]
+    others = [code for lang in LANGS if lang in boxes for code in wiki_positions(lang, boxes[lang])]
+    hands = [hand for lang in LANGS if lang in pages for hand in [wiki_hand(lang, pages[lang])] if hand]
+    records = [r for lang in LANGS if lang in boxes for r in [wiki_caps(lang, boxes[lang])] if r]
+    best = max(records, key=lambda r: (r[1], r[2] or 0), default=(None, None, None))
+    born = "-".join(reversed(info["Né le"].split("/"))) if info.get("Né le") else None
+    shirt = player["num"] if player["num"] is not None else page["num"]
+    entry = {
+        "first": first, "last": last,
+        "num": between(shirt, 1, 99),  # 100 is what the site prints for "not given yet"
+        "nat": NATIONAL_TEAMS.get(slug) or fix.get("nat") or COUNTRIES.get(info.get("Nationalité")),
+        "pos": position,
+        "pos2": [] if position == "GK" else [code for code in dict.fromkeys(others) if code not in (position, "GK")],
+        "hand": max(set(hands), key=hands.count) if hands else None,
+        "born": fix.get("born") or born,
+        "height": fix.get("height") or between(number(info.get("Taille")), 160, 220),
+        "weight": fix.get("weight") or between(number(info.get("Poids")), 55, 150),
+        "caps": best[1], "natGoals": best[2],
+        "stats": [line for season in SEASONS for univers in UNIVERS for line in [stat_line(ident, slug, season, univers)] if line],
+    }
+    if slug in CAPTAINS:
+        entry["captain"] = True
+    if fold(full) != fold(f"{first} {last}"):
+        entry["full"] = full
+    if not player["pro"]:
+        entry["academy"] = True
+    if player["photo"]:
+        entry["photo"] = player["photo"]
+    return entry
+
+
+def season_record(team_id, season):
+    """Rank, points and goals of a club, in the StarLigue or, for a promoted club, in the Proligue."""
+    for univers in UNIVERS:
+        for rank, row in enumerate(standings(univers, season), 1):
+            if row["slug"] == TEAMS[team_id][0]:
+                points, played, won, lost, drawn, scored, conceded = (number(cell) for cell in row["cells"][2:9])
+                return {"rank": rank, "comp": univers, "played": played, "points": points, "won": won, "drawn": drawn, "lost": lost,
+                        "goalsFor": scored, "goalsAgainst": conceded}
+    return None
+
+
+def build():
+    index, teams = wiki_index(), []
+    for team_id, players in kept_players().items():
+        club = CLUBS[team_id]
+        entries = [build_player(player, index[player["slug"]]["pages"]) for player in players]
+        teams.append({
+            "id": team_id, "name": club["name"], "short": club["short"], "abbr": club["abbr"], "kind": "club", "country": "FRA",
+            "city": club["city"], "coach": club["coach"],
+            "arena": {"name": club["hall"][0], "city": club["hall"][1], "capacity": number(team_page(team_id)["halls"][0][-1])},
+            "colors": club["colors"], "kits": club["kits"],
+            "lastSeason": season_record(team_id, "2025-26"), "thisSeason": season_record(team_id, "2026-27"),
+            "players": sorted(entries, key=lambda p: (ORDER.index(p["pos"]), p["num"] or 100, p["last"])),
+        })
+    data = {"source": "lnh", "fetchedAt": FETCHED_AT, "urls": URLS, "notes": NOTES, "teams": teams}
+    problems = check(teams)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    log(f"{OUT}: {len(teams)} teams, {sum(len(t['players']) for t in teams)} players, {len(problems)} problems")
+    return 1 if problems else 0
+
+
+def check(teams):
+    """Rules of docs/DATA.md and plausibility. Prints the coverage, returns the list of broken rules."""
+    problems, players = [], [(team, player) for team in teams for player in team["players"]]
+
+    def rule(ok, *what):
+        if not ok:
+            problems.append(" ".join(map(str, what)))
+            log("  PROBLEM", problems[-1])
+
+    rule([t["id"] for t in teams] == list(TEAMS), "teams")
+    rule(len({t["abbr"] for t in teams}) == len(teams), "abbreviations are not unique")
+    for team in teams:
+        squad_, name = team["players"], team["id"]
+        rule(re.fullmatch(r"[A-Z]{3}", team["abbr"]) and len(team["short"]) <= 14, name, "short name")
+        rule(14 <= len(squad_) <= 20, name, "has", len(squad_), "players")
+        rule(sum(p["pos"] == "GK" for p in squad_) >= 2, name, "has less than two goalkeepers")
+        rule({p["pos"] for p in squad_} == set(ORDER), name, "has nobody at", set(ORDER) - {p["pos"] for p in squad_})
+        numbers = [p["num"] for p in squad_ if p["num"]]
+        rule(len(numbers) == len(set(numbers)), name, "same shirt number twice", {n for n in numbers if numbers.count(n) > 1})
+        rule(team["lastSeason"] and team["thisSeason"] and team["arena"]["capacity"], name, "standings or arena")
+        for season in ("lastSeason", "thisSeason"):
+            r = team[season]
+            rule(r["won"] + r["drawn"] + r["lost"] == r["played"] and 2 * r["won"] + r["drawn"] == r["points"], name, season, r)
+    rule(len({(p["last"], p["born"]) for _, p in players}) == len(players), "same player twice")
+    for team, p in players:
+        who = f"{team['id']} {p['first']} {p['last']}:"
+        rule(p["nat"] in COUNTRIES.values() or p["nat"] == "CPV", who, "country", p["nat"])
+        rule(set(p["pos2"]) <= set(ORDER) and p["hand"] in ("L", "R", None), who, p["pos2"], p["hand"])
+        rule(p["born"] and "1980" < p["born"] < "2010", who, "born", p["born"])
+        rule(p["height"] is None or 165 <= p["height"] <= 215, who, "height", p["height"])
+        rule(p["weight"] is None or 60 <= p["weight"] <= 135, who, "weight", p["weight"])
+        rule(not re.search(r"[A-ZÀ-Þ]{3}|\d|^[a-z]", p["first"] + p["last"]), who, "spelling")
+        for s in p["stats"]:
+            what = f"{who} {s['season']} {s['comp']}"
+            rule(s["goals"] <= s["shots"] and (s["sevenGoals"] or 0) <= (s["sevenShots"] or 0) <= s["shots"], what, "goals")
+            rule(s["matches"] <= 36 and s["detail"]["minutes"] <= 60 * s["matches"], what, "matches or minutes")
+            rule(s["index"] is not None and abs(s["index"] - s["detail"]["indexTotal"] / s["matches"]) < 0.06, what, "index", s["index"])
+            rule((p["pos"] == "GK") == (s["saves"] is not None), what, "is this a goalkeeper?")
+
+    def share(title, test):
+        count = sum(bool(test(p)) for _, p in players)
+        log(f"  {title:32s} {count:3d} / {len(players)} = {100 * count / len(players):.0f} %")
+
+    for field in ("num", "nat", "born", "height", "weight", "hand", "caps", "photo"):
+        share(field, lambda p, field=field: p.get(field) is not None)
+    for season in SEASONS:
+        for univers in UNIVERS:
+            share(f"Score LNH {season} {univers}", lambda p, s=season, u=univers: any(x["season"] == s and x["comp"] == u for x in p["stats"]))
+    share("Score LNH, any season", lambda p: p["stats"])
+    log("  no index at all:", ", ".join(f"{p['first']} {p['last']} ({t['id']})" for t, p in players if not p["stats"]))
+    return problems
+
+
 # --------------------------------------------------------------------------- main
 
 
@@ -778,7 +1334,8 @@ def main():
         download_lnh()
     if args.stage in ("all", "wiki"):
         download_wiki()
+    return build() if args.stage in ("all", "build") else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

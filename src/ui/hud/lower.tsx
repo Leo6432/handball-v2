@@ -24,6 +24,9 @@ export function ShirtNumber({ kit, num, class: cls }: { kit: Kit; num: number; c
   );
 }
 
+/** « 1re mi-temps » with raised letters, in large text only: they would be too small elsewhere */
+const ranked = (text: string) => text.split(/(?<=\d)(re|e)\b/).map((part, i) => (i % 2 ? <sup key={i}>{part}</sup> : part));
+
 const SMALL: readonly BannerKind[] = ['call', 'sub', 'period'];
 
 /** the message stays mounted a moment after its end, the time to leave */
@@ -56,7 +59,7 @@ export function Banners({ config, state }: { config: MatchConfig; state: HudStat
         {side !== null && b.num === undefined && <span class="h-call-team t-name" style={teamColours(config, side)}>{config.teams[side].team.abbr}</span>}
         {kit && b.num !== undefined && <ShirtNumber kit={kit} num={b.num} />}
         {b.kind === 'sub' && <Icon name="swap" size="1.25rem" />}
-        <b class="t-name">{b.title}</b>
+        <b class="t-name">{ranked(b.title)}</b>
         {b.detail && <span class="t-label">{b.detail}</span>}
       </p>
     );
@@ -142,11 +145,11 @@ export function Seven({ config, side }: { config: MatchConfig; side: Side }) {
   const person = (pid: string) => t.squad.find((s) => s.pid === pid);
   const keeper = person(t.lineup.GK);
   const dot = teamColours(config, side);
-  const mark = (num: number | undefined, name: string | undefined, x: number, y: number, kit: Kit, below = true) => (
+  const mark = (num: number | undefined, name: string | undefined, x: number, y: number, kit: Kit, inArea = false) => (
     <g transform={`translate(${x} ${y})`}>
       <circle r="1.02" fill={kit.shirt} stroke="var(--line)" stroke-width=".14" />
       <text class="h-seven-num" y=".47" fill={contrast(kit.number, kit.shirt) >= 3 ? kit.number : inkOn(kit.shirt)}>{num}</text>
-      <text class="h-seven-name" y={below ? 2.35 : -1.35}>{name}</text>
+      <text class={cx('h-seven-name', inArea && 'is-ink')} y="2.35">{name}</text>
     </g>
   );
   return (
@@ -154,7 +157,7 @@ export function Seven({ config, side }: { config: MatchConfig; side: Side }) {
       <header><span class="h-call-team t-name" style={dot}>{t.team.abbr}</span><b class="t-name">{t.team.name}</b></header>
       <CourtBoard view={[-10.6, -1.2, 21.2, 14.3]} line={0.12} dash={0.4} label={`Les sept joueurs de départ de ${t.team.name}`}>
         {FIELD.map((pos) => { const p = person(t.lineup[pos]); return mark(p?.num, p?.data.label, BOARD_SPOTS[pos][0] * (pos === 'LW' || pos === 'RW' ? 0.97 : 1), BOARD_SPOTS[pos][1], t.kit); })}
-        {mark(keeper?.num, keeper?.data.label, 0, 1.55, t.gkKit)}
+        {mark(keeper?.num, keeper?.data.label, 0, 1.55, t.gkKit, true)}
       </CourtBoard>
     </div>
   );

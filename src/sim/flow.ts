@@ -13,6 +13,7 @@ import { Phase, Stance } from '../shared/types';
 import type { GoalInfo, Side } from '../shared/types';
 import { endAct } from './actions';
 import { freeBall, takeBall } from './hands';
+import { stepLength } from './move';
 import { gesture } from './referees';
 import { refreshSkills } from './skills';
 import { buildResult } from './stats';
@@ -312,19 +313,21 @@ function restartThrown(w: World): void {
   setPhase(w, Phase.Play);
 }
 
-/** The ball is in the hands of an athlete (hands.ts). f = the throw that ends, touched = last slot that touched it before. */
+/** The ball is in the hands of an athlete (hands.ts). `f` = the throw that ends, null when the ball was free. */
 export function ballCaught(w: World, a: Athlete, f: Flight | null, touched: number): void {
   if (!w.live) return;
   const k = w.attack;
   if (k.side !== a.side) {
-    const loser = touched >= 0 && w.athletes[touched].side !== a.side ? w.athletes[touched] : f && f.side !== a.side ? w.athletes[f.from] : null;
-    const shotJust = w.shot !== null && w.shot.side !== a.side && w.time - w.shot.t0 < 6 && w.shot.shot!.outcome !== 'flying';
-    if (!shotJust && loser && k.side >= 0) {
+    const loser = k.holder >= 0 ? w.athletes[k.holder] : null;
+    const shotJust = w.shot !== null && w.shot.side !== a.side && w.shot.t0 > k.passAt && w.shot.shot!.outcome !== 'flying';
+    if (loser && loser.side === k.side && !shotJust) {
       emit(w, 'turnover', { side: loser.side, pid: loser.member.pid, x: a.x, z: a.z, data: 'pass' });
-      if (f?.kind === 'pass' || touched === a.slot) emit(w, 'steal', { side: a.side, pid: a.member.pid, other: loser.member.pid, x: a.x, y: 1.2, z: a.z });
+      const taken = f?.kind === 'pass' || touched >= 0 && w.athletes[touched].side === a.side; // not a ball that he only picked up
+      if (taken) emit(w, 'steal', { side: a.side, pid: a.member.pid, other: loser.member.pid, x: a.x, y: 1.2, z: a.z });
     }
     startAttack(w, a.side, true);
   }
+  k.holder = a.slot;
   if (isKeeper(a) && inGoalArea(a.x, a.z, -w.teams[a.side].dir)) award(w, 'goalThrow', a.side, a.x, a.z);
 }
 
@@ -395,7 +398,8 @@ function watchHolder(w: World): void {
   const own = -w.teams[a.side].dir;
   if (isKeeper(a) && inGoalArea(a.x, a.z, own)) return;
   const kind = a.human >= 0 && !w.config.strictHandling ? 1 : 0; // more patient with a human
-  if (a.dribble !== 1 && a.steps > RULES.steps + kind && !a.air) { fault(w, a, 'steps'); return; }
+  const steps = a.steps + a.stride / stepLength(Math.hypot(a.vx, a.vz));
+  if (a.dribble !== 1 && steps > RULES.steps + 1 + T.stepsTolerance + kind && !a.air) { fault(w, a, 'steps'); return; }
   if (a.dribble !== 1 && a.holdT > RULES.holdSeconds + T.holdTolerance + kind) { fault(w, a, 'time'); return; }
   if (a.air) return;
   const end = a.x >= 0 ? 1 : -1;

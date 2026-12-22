@@ -77,8 +77,9 @@ export function rosterOf(db: Database, team: TeamData): SquadPlayer[] {
 /**
  * Best distribution of the players over the positions: the highest sum of ratings at the position played. Every combination is
  * covered (dynamic programming over the set of filled positions), so nobody is left out by a greedy first choice.
+ * `specialist` = points given to a player at his own position: a coach prefers a true wing on the bench, even a weaker one.
  */
-function assign(players: readonly SquadPlayer[], positions: readonly Pos[]): Partial<Record<Pos, SquadPlayer>> {
+function assign(players: readonly SquadPlayer[], positions: readonly Pos[], specialist = 0): Partial<Record<Pos, SquadPlayer>> {
   const size = 1 << positions.length;
   let value = new Array<number>(size).fill(-Infinity);
   value[0] = 0;
@@ -86,7 +87,7 @@ function assign(players: readonly SquadPlayer[], positions: readonly Pos[]): Par
   for (const p of players) {
     const next = value.slice(), choice = new Array<number>(size).fill(-1);
     // at equal sums the better player keeps his own position
-    const worth = positions.map((pos) => 1000 + ratingAt(p.data, pos) + (p.data.pos === pos ? p.data.ovr / 1000 : 0));
+    const worth = positions.map((pos) => 1000 + ratingAt(p.data, pos) + (p.data.pos === pos ? specialist + p.data.ovr / 1000 : 0));
     for (let mask = 0; mask < size; mask++) {
       if (value[mask] === -Infinity) continue;
       for (let k = 0; k < positions.length; k++) {
@@ -157,7 +158,7 @@ export function bestSquad(players: readonly SquadPlayer[], lineup: Record<Pos, s
   if (!keepersReady()) add(left(isKeeper)[0]);
   const starters = new Set(Object.values(lineup));
   const doubled = new Set(out.filter((p) => !starters.has(p.pid)).map((p) => p.data.pos));
-  const seconds = assign(left((p) => !isKeeper(p)), FIELD_POSITIONS.filter((pos) => !doubled.has(pos)));
+  const seconds = assign(left((p) => !isKeeper(p)), FIELD_POSITIONS.filter((pos) => !doubled.has(pos)), 10);
   for (const pos of FIELD_POSITIONS) add(seconds[pos]);
   // a specialist of the defence is worth a little more than another shooter on the bench
   const bench = (p: SquadPlayer) => p.data.ovr + (p.data.tags?.includes('defSpec') ? 3 : 0);

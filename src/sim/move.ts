@@ -127,13 +127,14 @@ function accelerate(w: World, a: Athlete, dt: number): void {
   a.vz += (along * uz + across * ux) * dt;
 }
 
+export const stepLength = (speed: number) => TUNING.carry.stepBase + TUNING.carry.stepSpeed * speed;
+
 /** Counts the steps from the distance: long at speed, short when walking. */
 function footfalls(w: World, a: Athlete, dt: number): void {
   const v = Math.hypot(a.vx, a.vz);
   a.stride += v * dt;
-  const length = TUNING.carry.stepBase + TUNING.carry.stepSpeed * v;
-  if (a.stride < length) return;
-  a.stride -= length;
+  if (a.stride < stepLength(v)) return;
+  a.stride -= stepLength(v);
   if (w.ball.owner === a.slot && a.dribble !== 1) a.steps++;
 }
 

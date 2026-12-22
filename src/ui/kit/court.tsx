@@ -144,3 +144,29 @@ export function DefenceDrawing({ system, class: cls }: { system: DefenceSystem; 
     </svg>
   );
 }
+
+/** the goal seen from the front, in metres: 3 m by 2 m, posts of 8 cm with their stripes. `children` stand in front of the net */
+export function GoalFront({ stripe = 'var(--area)', post = 'var(--line)', net = 'currentColor', class: cls, children }: { stripe?: string; post?: string; net?: string; class?: string; children?: ComponentChildren }) {
+  const mesh: string[] = [];
+  for (let i = 1; i < 24; i++) mesh.push(`M${(-1.5 + i * 0.125).toFixed(3)} 0V2`);
+  for (let i = 1; i < 16; i++) mesh.push(`M-1.5 ${(i * 0.125).toFixed(3)}H1.5`);
+  const frame = 'M-1.54 2V-.04H1.54V2';
+  return (
+    <svg class={cls} viewBox="-2.1 -.35 4.2 2.5" aria-hidden="true">
+      <path d={mesh.join('')} fill="none" stroke={net} stroke-width=".012" opacity=".45" />
+      {children}
+      <path d={frame} fill="none" stroke={post} stroke-width=".09" />
+      <path d={frame} fill="none" stroke={stripe} stroke-width=".09" stroke-dasharray=".2 .2" stroke-dashoffset=".1" />
+      <path d="M-2.1 2.03H2.1" stroke="currentColor" stroke-width=".05" />
+    </svg>
+  );
+}
+
+/** goalkeeper with arms and legs open, drawn with tape */
+export const KeeperFigure = ({ color = 'currentColor' }: { color?: string }) => (
+  <g fill="none" stroke={color} stroke-width=".17" stroke-linejoin="round">
+    <path d="M-1 .3L-.36 .74H.36L1 .3M-.2 .74V1.2L-.62 1.62L-.78 2M.2 .74V1.2L.62 1.62L.78 2M0 .74V1.22" />
+    <path d="M-.12 .74H.12V1.24H-.12Z" stroke-width=".2" />
+    <circle cy=".42" r=".145" fill={color} stroke="none" />
+  </g>
+);

@@ -101,7 +101,6 @@ const PLAYLIST: readonly [Strip, number, number][] = [
 export class LedBoards {
   readonly uniforms: { uLedMap: { value: THREE.Texture | null }; uLedLive: { value: THREE.Texture | null }; uLedGlow: { value: THREE.Texture | null }; uLedShow: { value: THREE.Vector4 }; uLedMood: { value: THREE.Vector4 } };
   readonly material: THREE.ShaderMaterial;
-  /** average light of the boards now: used by the wash on the first rows */
   private readonly live = canvas2d(WIDTH, HEIGHT);
   private readonly glow = canvas2d(64, 9);
   private readonly map: THREE.CanvasTexture;

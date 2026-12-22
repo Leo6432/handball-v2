@@ -13,11 +13,15 @@ const turn = identity(1), bend = identity(1), v = vec(3), k = vec(3);
 const MAX_REACH = 0.996;
 const SOFT = 0.03;
 
-/** distance really used for a wanted distance `d`: approaches the full length without ever locking the joint */
-export function softReach(d: number, length: number): number {
-  const max = length * MAX_REACH, soft = length * SOFT;
-  if (d <= max - soft) return d;
-  return max - soft * Math.exp(-(d - max + soft) / soft);
+/**
+ * Distance really used for a wanted distance `d`: approaches the full length without ever locking the joint.
+ * `pose` = distance in the pose: a limb already stretched by the clip keeps its length, only what is asked beyond is damped.
+ */
+export function softReach(d: number, length: number, pose = 0): number {
+  const max = length * MAX_REACH, start = Math.min(max - 1e-4 * length, Math.max(length * (MAX_REACH - SOFT), pose));
+  if (d <= start) return d;
+  const soft = max - start;
+  return max - soft * Math.exp(-(d - start) / soft);
 }
 
 /**
@@ -42,7 +46,7 @@ export function solveLimb(body: Body, first: number, tx: number, ty: number, tz:
   nx *= inv; ny *= inv; nz *= inv;
   // a joint folds up to about 155 degrees
   const shortest = Math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * 0.906);
-  const L = Math.max(shortest, softReach(wanted, l1 + l2));
+  const L = Math.max(shortest, softReach(wanted, l1 + l2, Math.sqrt(ox * ox + oy * oy + oz * oz)));
 
   // the whole limb turns with its chord, then about it
   qBetween(turn, 0, ox, oy, oz, nx, ny, nz);

@@ -8,7 +8,8 @@
  *   engine=script       puppet match (dev/view.script.ts) instead of the engine
  *   seed, camera, quality, zoom, half, home, away, humans=0|1|2, bare=1
  *   shot=<seconds>      reproducible picture: runs the match without drawing up to this time, draws, then sets window.shotReady
- *   until=goal|save|sevenMetre|timeout|twoMin|half|full   the same up to this event, `n` times, plus `more` seconds
+ *   until=goal|save|sevenMetre|timeout|twoMin|half|full   the same up to the event number `n`, plus `more` seconds; a match without it: next seeds
+ *   zone=aile, act=12   with until=goal|save: only the shots from this zone, with this gesture
  *   replay=<seconds>    forces a replay at this moment and shows it after this time
  *   timeout=0|1         the team asks for a time-out at once
  *   check=1             several matches in a row, portraits, loss of the graphics card: results in window.checked
@@ -65,6 +66,8 @@ const inside = view as unknown as {
   renderer: { info: { render: { calls: number; triangles: number }; memory: { geometries: number; textures: number }; programs: unknown[] } };
   gameCamera: { setLocals(l: { controller: number; manualKeeper: boolean }[]): void }; markers: { setLocals(l: { controller: number; manualKeeper: boolean }[]): void };
   people: { counts: { drawn: number; total: number; levels: number[] } }; governor: { scale: number; pause(seconds: number): void }; quality: string;
+  /** modules replaced by temporary ones */
+  standing: Set<string>;
 };
 
 /** what stays on the graphics card after several matches, and what happens when the card takes everything back */
@@ -109,6 +112,31 @@ async function check(cfg: MatchConfig) {
   (window as unknown as Record<string, unknown>).checked = report;
 }
 
+/** the instant of the event `until`: the engine is still being tuned, a match without this event gives way to the next seed */
+async function search(cfg: MatchConfig): Promise<{ cfg: MatchConfig; time: number } | null> {
+  const wanted = q.get('until'), from = num('shot', 0), count = num('n', 1);
+  if (!wanted) return null;
+  let info: { zone?: string; act?: number } | undefined;
+  const test = (e: MatchEvent) => {
+    if (e.type === 'shot') info = e.data as typeof info;
+    if (wanted === 'half') return e.type === 'phase' && e.data === Phase.HalfTime;
+    if (wanted === 'full') return e.type === 'phase' && e.data === Phase.FullTime;
+    return e.type === wanted && (!q.has('zone') || info?.zone === q.get('zone')) && (!q.has('act') || info?.act === num('act', 0));
+  };
+  for (let k = 0; k < 8; k++) {
+    const c = { ...cfg, seed: cfg.seed + k }, m = await makeEngine(c), inputs = c.controllers.map(() => NO_INPUT);
+    if (!q.has('intro')) m.skipIntro();
+    let found = 0;
+    for (let time = 0; time < 4000; time += 1 / 60) {
+      m.step(inputs);
+      for (const e of m.drainEvents()) if (test(e) && time >= from) found++;
+      if (found >= count) return { cfg: c, time };
+      if (m.frame.phase === Phase.FullTime) break;
+    }
+  }
+  throw new Error(`Error: no ${wanted} in 8 matches`);
+}
+
 async function main() {
   const cfg = await makeConfig();
   view.applySettings(settings);
@@ -117,7 +145,8 @@ async function main() {
   await view.load(cfg, (r, label) => { info.textContent = `${Math.round(r * 100)} % ${label}`; });
   const loaded = performance.now() - t0;
   view.resize();
-  const match = await makeEngine(cfg);
+  const found = await search(cfg);
+  const match = await makeEngine(found?.cfg ?? cfg);
   const before = createFrame(), now = createFrame();
   copyFrame(match.frame, before); copyFrame(match.frame, now);
   let late = 0, time = 0;
@@ -162,8 +191,8 @@ async function main() {
   const describe = () => {
     const i = inside.renderer.info, c = inside.people.counts;
     const f = now;
-    return `${Phase[f.phase]} ${f.phaseT.toFixed(1)} s  ${f.teams[0].score}-${f.teams[1].score}  t ${time.toFixed(1)}  tick ${f.tick}  ${settings.camera}  ${inside.quality} x${inside.governor.scale.toFixed(2)}\n`
-      + `${i.render.calls} appels  ${(i.render.triangles / 1000).toFixed(0)} k triangles  ${i.memory.geometries} géométries  ${i.memory.textures} textures  gens ${c.drawn}/${c.total} [${c.levels}]  chargement ${loaded.toFixed(0)} ms`;
+    return `${Phase[f.phase]} ${f.phaseT.toFixed(1)} s  ${f.teams[0].score}-${f.teams[1].score}  t ${time.toFixed(1)}  tick ${f.tick}  seed ${found?.cfg.seed ?? cfg.seed}  ${settings.camera}  ${inside.quality} x${inside.governor.scale.toFixed(2)}\n`
+      + `${i.render.calls} appels  ${(i.render.triangles / 1000).toFixed(0)} k triangles  ${i.memory.geometries} géométries  ${i.memory.textures} textures  gens ${c.drawn}/${c.total} [${c.levels}]  chargement ${loaded.toFixed(0)} ms${inside.standing.size ? `  PROVISOIRE : ${[...inside.standing].join(', ')}` : ''}`;
   };
   if (q.has('follow')) { const l = [{ controller: 0, manualKeeper: q.get('follow') === 'keeper' }]; inside.gameCamera.setLocals(l); inside.markers.setLocals(l); }
   Object.assign(window, { view, match, now: () => now, describe, log: () => inside.director.log });
@@ -171,23 +200,12 @@ async function main() {
   if (q.has('shot') || q.has('until')) {
     const dt = 1 / num('fps', 30);
     const target = num('shot', 0), lead = num('lead', 1.5);
-    const matchEvent = q.get('until');
     const drawn = (n: number) => { for (let k = 0; k < n; k++) view.render(now, advance(dt), dt); };
     if (!q.has('intro')) match.skipIntro();
     // software rendering is slow: the resolution must not go down
     inside.governor.pause(1e9);
     // runs without drawing, then draws the last moments so that the springs and the poses are settled
-    let found = 0;
-    const wanted = num('n', 1);
-    const test = (e: MatchEvent) => e.type === matchEvent || (matchEvent === 'half' && e.type === 'phase' && e.data === Phase.HalfTime) || (matchEvent === 'full' && e.type === 'phase' && e.data === Phase.FullTime);
-    if (matchEvent) {
-      // the search runs on a second match with the same seed: gives the exact instant of the event
-      const probe = await makeEngine(cfg);
-      if (!q.has('intro')) probe.skipIntro();
-      let t = 0;
-      for (; t < 4000 && found < wanted; t += 1 / 60) { probe.step(cfg.controllers.map(() => NO_INPUT)); for (const e of probe.drainEvents()) if (t >= target && test(e)) found++; }
-      jump(Math.max(0, t - lead - num('early', 0)));
-    } else jump(Math.max(0, target - lead));
+    jump(Math.max(0, (found ? found.time - num('early', 0) : target) - lead));
     drawn(Math.max(1, Math.round(lead / dt)));
     for (let left = num('more', 0); left > 0; left -= dt) view.render(now, advance(dt), dt);
     if (q.has('replay')) {

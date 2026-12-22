@@ -15,7 +15,7 @@ def parts():
     """vertices (indices, thinned) of the trunk and of each limb"""
     global _parts
     if _parts is None:
-        v, _, w, _ = rig._load_body()
+        _, _, w, _ = rig._load_body()
         main = w.argmax(1)
         out = {}
         for i, b in enumerate(main):

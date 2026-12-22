@@ -1,5 +1,5 @@
 /** Frame shared by the screens of the menus: title, way back, zone that scrolls, action at the bottom. */
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, CSSProperties } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Button, FocusScope, Hints, cx, type Ground, type HintKey } from '../kit';
 import { back, restoreScroll, route } from '../router';
@@ -14,6 +14,8 @@ export interface ScreenProps {
   actions?: ComponentChildren;
   hints?: readonly [HintKey, string][];
   ground?: Ground;
+  /** colours of the title bar (teamGround) */
+  top?: CSSProperties;
   class?: string;
   onBack?: () => void;
   onTab?: (step: -1 | 1) => void;
@@ -24,14 +26,14 @@ export interface ScreenProps {
 
 const USUAL_HINTS: readonly [HintKey, string][] = [['move', 'Se déplacer'], ['ok', 'Choisir'], ['back', 'Retour']];
 
-export function Screen({ title, name, aside, actions, hints = USUAL_HINTS, ground = 'floor', class: cls, onBack = back, onTab, fixed, children }: ScreenProps) {
+export function Screen({ title, name, aside, actions, hints = USUAL_HINTS, ground = 'floor', top, class: cls, onBack = back, onTab, fixed, children }: ScreenProps) {
   const root = useRef<HTMLDivElement>(null);
   const mine = useRef(route.peek());
   useLayoutEffect(() => { restoreScroll(root.current!, mine.current); }, []);
   return (
     <FocusScope class={cx('m-screen', `on-${ground}`, cls)} onBack={onBack} onTab={onTab} initial={mine.current.focus} role="region" aria-label={name ?? (typeof title === 'string' ? title : undefined)}>
       <div class="m-frame" ref={root}>
-        <header class="m-top">
+        <header class={cx('m-top', top && 'm-top--team')} style={top}>
           <Button kind="quiet" icon="back" label="Retour" class="m-back" sound="back" navKey="back" onPress={onBack} />
           <h1 class="t-title m-title">{title}</h1>
           {aside && <div class="m-aside">{aside}</div>}

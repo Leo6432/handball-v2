@@ -1,5 +1,5 @@
 /** Fast break of the team that won the ball, retreat of the other one. */
-import { Act } from '../../shared/actions';
+import { ACTIONS, Act } from '../../shared/actions';
 import { COURT } from '../../shared/constants';
 import { other, worldX, worldZ } from '../../shared/court';
 import { clamp } from '../../shared/math';
@@ -50,8 +50,9 @@ export function longPass(w: World, a: Athlete, least: number): PassRequest | nul
     const d = Math.hypot(r.x - a.x, r.z - a.z), ahead = a.goalD - r.goalD;
     if (ahead < 3 || d > 32) continue;
     const req: PassRequest = { k: 'pass', to: i, act: d > 13 ? Act.PassLong : Act.PassRun, loft: d > 13 ? 0.15 : 0 };
-    const time = aimPass(w, a, req, a.x, a.y + my, a.z, meet);
-    const risk = passRisk(w, a, a.y + my, meet.x, meet.y, meet.z, Math.hypot(meet.x - a.x, meet.z - a.z) / Math.max(0.1, time));
+    const wait = ACTIONS[req.act].key, x = a.x + a.vx * wait, z = a.z + a.vz * wait;
+    const time = aimPass(w, a, req, x, a.y + my, z, meet);
+    const risk = passRisk(w, a, wait, a.y + my, meet.x, meet.y, meet.z, Math.hypot(meet.x - x, meet.z - z) / Math.max(0.1, time));
     const v = (1 - risk) * (0.35 + 0.02 * ahead + 0.25 * (1 - r.pressure)) - risk * 0.6 - (d > 20 ? 0.08 : 0);
     if (v > bestV) { bestV = v; best = req; }
   }

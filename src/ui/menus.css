@@ -889,21 +889,10 @@
     gap: 0.5rem;
   }
   .m-load .k-pc {
-    width: min(8.5rem, 28vw);
-    grid-template-columns: 2.75rem 1fr;
-  }
-  .m-load .k-pc .k-portrait {
-    height: 5.75rem;
-  }
-  .m-load .k-pc-side > b {
-    font-size: 2.375rem;
-  }
-  .m-load .k-pc-side {
-    padding: 0.5rem 0 0 0.5rem;
+    --u: min(0.68rem, 2.15vw);
   }
   .m-load .k-pc-name {
-    font-size: 1.1875rem;
-    padding: 0.375rem 0.625rem 0.5rem;
+    padding-bottom: 0.5rem;
   }
   .m-load .k-pc-name > i,
   .m-load .k-pc-stats {
@@ -1123,5 +1112,990 @@
   }
   .m-people .m-actions > .k-btn {
     flex: none;
+  }
+}
+
+/* ---------------- en ligne ---------------- */
+.m-entrance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: 88rem;
+}
+.m-entrance-name {
+  grid-column: 1 / -1;
+  max-width: 24rem;
+  margin-top: 0.5rem;
+}
+.m-create,
+.m-join {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-content: start;
+  justify-items: start;
+  gap: 1rem;
+  min-height: clamp(17rem, 56vh, 34rem);
+  padding: clamp(1.25rem, 2.4vw, 2.5rem);
+}
+/* one quarter of the goal area for each door */
+.m-create {
+  border-radius: var(--r) var(--r) clamp(6rem, 18vw, 16rem) var(--r);
+}
+.m-join {
+  border-radius: var(--r) var(--r) var(--r) clamp(6rem, 18vw, 16rem);
+  justify-items: end;
+  text-align: right;
+}
+.m-create > p {
+  max-width: 34ch;
+}
+.m-join > .m-code-field {
+  align-self: center;
+}
+.m-code-field {
+  position: relative;
+  display: block;
+}
+.m-code-field > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  /* 16 px at least: iOS zooms on smaller fields */
+  font-size: 16px;
+  cursor: text;
+}
+.m-cells {
+  display: flex;
+  gap: 0.5rem;
+}
+.m-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(3.25rem, 5vw, 5.5rem);
+  aspect-ratio: 4 / 5;
+  font-size: clamp(2.5rem, 4.6vw, 5rem);
+  color: var(--ink);
+  background: var(--line);
+  border-radius: var(--r);
+}
+.m-cell > svg {
+  position: absolute;
+  bottom: 0.375rem;
+}
+.m-code-field:focus-within .m-cell.is-at {
+  outline: 0.1875rem solid var(--ring);
+  outline-offset: 0.1875rem;
+}
+.m-code-field:not(:focus-within) .m-cell > svg {
+  opacity: 0;
+}
+.m-problem {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1.25rem;
+}
+.m-problem > svg {
+  color: var(--warn);
+}
+@media (max-aspect-ratio: 9/10) {
+  .m-entrance {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem;
+  }
+  .m-create,
+  .m-join {
+    min-height: 0;
+    justify-items: start;
+    text-align: left;
+    gap: 0.875rem;
+  }
+  .m-create {
+    padding-bottom: 1.5rem;
+  }
+  .m-join {
+    border-radius: var(--r) clamp(4rem, 18vw, 9rem) var(--r) var(--r);
+  }
+  .m-create .k-btn,
+  .m-join .k-btn {
+    min-width: 12rem;
+  }
+}
+@media (max-height: 480px) {
+  .m-create,
+  .m-join {
+    min-height: 0;
+    gap: 0.625rem;
+    padding: 1rem 1.25rem;
+  }
+  .m-create .t-title,
+  .m-join .t-title {
+    font-size: 1.5rem;
+  }
+  .m-cell {
+    width: 2.75rem;
+    font-size: 2.125rem;
+  }
+  .m-create {
+    border-bottom-right-radius: 6rem;
+  }
+  .m-join {
+    border-bottom-left-radius: 6rem;
+  }
+}
+
+/* the room */
+.m-room .m-body {
+  padding: 0;
+}
+.m-room-body {
+  height: 100%;
+}
+.m-code {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  padding: 0.875rem var(--pad-r) 0.875rem var(--pad-l);
+}
+.m-code-letters {
+  display: flex;
+  gap: clamp(0.75rem, 2.4vw, 2.75rem);
+}
+.m-code-letters > span {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+.m-code-letters b {
+  font-size: clamp(3.5rem, 7vw, 7rem);
+  line-height: 0.8;
+  padding-top: 0.06em;
+}
+.m-code-letters small {
+  font-size: 0.875rem;
+  font-weight: 650;
+  font-stretch: 78%;
+  line-height: 1.1;
+}
+.m-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.m-room .m-duel {
+  min-height: 17rem;
+}
+.m-room-side .m-side-team > .t-title {
+  font-size: clamp(1.875rem, 3.4vw, 3.75rem);
+}
+.m-room-side .m-team-tools {
+  align-items: center;
+}
+.m-members {
+  display: grid;
+  gap: 0.25rem;
+}
+.m-member {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.5rem;
+}
+.m-member > b {
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+.m-member > .t-fine {
+  color: var(--fg-2);
+}
+.m-member.is-away {
+  opacity: 0.6;
+}
+.m-room-more {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) minmax(0, 3fr);
+  gap: 1.25rem 3rem;
+  padding: 1.25rem var(--pad-r) 1rem var(--pad-l);
+}
+.m-room-watch {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.375rem;
+}
+.m-room-watch > .k-btn {
+  margin-left: -0.75rem;
+}
+.m-room-options {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr 1.3fr;
+  align-items: start;
+  gap: 1rem 1.75rem;
+}
+.m-room-options .k-toggle {
+  margin-top: 0.625rem;
+}
+.m-room-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 0.75rem 2.5rem;
+}
+.m-room-status {
+  margin-right: 0.75rem;
+}
+.m-room-status.is-bad {
+  color: var(--bad);
+}
+@media (max-width: 1100px) {
+  .m-room-options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-aspect-ratio: 9/10) {
+  .m-code {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .m-code-letters {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .m-code-letters b {
+    font-size: clamp(4rem, 19vw, 9rem);
+  }
+  .m-room .m-duel {
+    min-height: 0;
+    grid-template-rows: auto auto;
+  }
+  .m-room-more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .m-room-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m-room .m-actions {
+    flex-wrap: wrap;
+  }
+  .m-room-status {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+  .m-code-letters small {
+    font-size: 0.75rem;
+    font-stretch: 66%;
+  }
+}
+@media (max-height: 480px) {
+  .m-code {
+    padding-block: 0.5rem;
+  }
+  .m-code-letters b {
+    font-size: 3.25rem;
+  }
+  .m-room .m-duel {
+    min-height: 0;
+  }
+  .m-room-status {
+    max-width: 18rem;
+    margin: 0;
+    text-align: right;
+  }
+}
+
+/* ---------------- entraînement ---------------- */
+.m-drills {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.25rem;
+}
+.m-drill {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0.375rem;
+  height: clamp(15rem, 52vh, 34rem);
+  padding: clamp(1rem, 1.8vw, 2rem) clamp(1rem, 1.8vw, 2rem) 0;
+  overflow: hidden;
+  text-align: left;
+  color: var(--fg);
+  background: var(--well);
+  border-radius: var(--r) var(--r) clamp(4rem, 12vw, 11rem) var(--r);
+  transition: background-color var(--t2), color var(--t2);
+}
+.m-drill:last-child {
+  border-radius: var(--r) var(--r) var(--r) clamp(4rem, 12vw, 11rem);
+}
+.sm .m-drill[aria-checked='true'] {
+  background: var(--bg);
+  color: var(--fg);
+}
+.m-drill > .t-soft {
+  max-width: 34ch;
+}
+.m-drill > svg {
+  justify-self: center;
+  align-self: end;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.m-drill > i {
+  position: absolute;
+  right: clamp(1rem, 1.8vw, 2rem);
+  top: clamp(1rem, 1.8vw, 2rem);
+}
+.m-training .m-options {
+  grid-template-columns: 1.3fr 1.3fr 1fr;
+  padding-inline: 0;
+}
+.m-tf {
+  width: 100%;
+}
+.m-tf .k-select-value {
+  justify-content: flex-start;
+}
+@media (max-width: 900px) {
+  .m-training .m-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .m-drills {
+    gap: 0.625rem;
+  }
+  .m-drill {
+    height: 15.5rem;
+    padding: 0.875rem 0.875rem 0;
+  }
+  .m-drill > .t-head {
+    font-size: 1.5rem;
+  }
+}
+@media (max-height: 480px) {
+  .m-drill {
+    height: 11.5rem;
+    padding: 0.75rem 1rem 0;
+  }
+  .m-drill > .t-soft {
+    display: none;
+  }
+  .m-training .m-options {
+    grid-template-columns: 1.3fr 1.3fr 1fr;
+  }
+}
+.m-options--seven {
+  grid-template-columns: 1.1fr 1.7fr 1.6fr;
+}
+.m-seven-rule {
+  max-width: 44ch;
+  padding-top: 1.5rem;
+}
+@media (max-width: 900px) {
+  .m-options--seven {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m-seven-rule {
+    padding-top: 0;
+  }
+}
+@media (max-height: 480px) {
+  .m-options--seven {
+    grid-template-columns: 1fr 1.5fr;
+  }
+}
+
+/* ---------------- effectifs: lists of teams and players ---------------- */
+.m-top--team {
+  background: var(--bg);
+  color: var(--fg);
+}
+.m-find {
+  display: grid;
+  grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.m-pills {
+  display: flex;
+  gap: 0.375rem;
+  /* room for the focus ring inside the zone that scrolls */
+  margin: -0.375rem;
+  padding: 0.375rem;
+}
+.m-pills > .k-btn {
+  flex: none;
+}
+.m-group {
+  margin-bottom: 2rem;
+}
+.m-group > h2 {
+  margin-bottom: 0.625rem;
+}
+.m-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+  gap: 0.625rem;
+}
+.m-team-grid > .k-pl {
+  min-height: 3.75rem;
+  background: var(--well);
+}
+/* wall of shirts: each team on its own colour */
+.m-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17.5rem, 44vw), 1fr));
+  gap: 0.625rem;
+}
+.m-tile {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  height: clamp(8.5rem, 17.6vh, 13rem);
+  padding: 0.875rem 1rem;
+  overflow: hidden;
+  text-align: left;
+  color: var(--fg);
+  border-radius: var(--r) var(--r) 2.75rem var(--r);
+}
+.sm .m-tile {
+  background: var(--bg);
+}
+.m-tile::before {
+  content: '';
+  position: absolute;
+  right: -8%;
+  bottom: 0;
+  height: 78%;
+  aspect-ratio: 15 / 9;
+  background: var(--well);
+  border-radius: 40% 40% 0 0 / 100% 100% 0 0;
+}
+.m-tile > * {
+  position: relative;
+}
+.m-tile-shirt {
+  position: absolute;
+  right: 0.25rem;
+  bottom: -2.25rem;
+  width: auto;
+  height: 98%;
+  transition: transform var(--t2) var(--ease);
+}
+.m-tile-name {
+  max-width: 55%;
+  font-size: 1.5rem;
+  text-wrap: balance;
+}
+.m-tile-name > :last-child {
+  display: none;
+}
+.m-tile-note {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.m-tile-note > b {
+  font-size: 2.25rem;
+}
+@media (hover: hover) {
+  .m-tile:hover .m-tile-shirt {
+    transform: translateY(-0.75rem);
+  }
+}
+.m-find--best {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.m-filters {
+  display: flex;
+  gap: 1rem;
+}
+.m-filters > .k-field {
+  width: clamp(12rem, 17vw, 18rem);
+}
+.m-who {
+  display: grid;
+  min-width: 0;
+}
+.m-who > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  font-stretch: 72%;
+  line-height: 1.15;
+}
+.m-who > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--s-fine);
+  font-weight: 500;
+  font-stretch: 90%;
+  line-height: 1.2;
+  color: var(--fg-2);
+}
+.m-nat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+@media (min-width: 901px) {
+  /* the position has its own column */
+  .m-squad .m-who > small {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .m-nat > span {
+    display: none;
+  }
+}
+.m-num {
+  font-size: 1.25rem;
+  color: var(--fg-2);
+}
+.m-best {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem 2.5rem;
+}
+.m-podium {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+}
+.m-podium > .k-pc {
+  flex: 1 1 11.5rem;
+  max-width: 15rem;
+}
+.m-best-seven {
+  position: sticky;
+  top: 0;
+  display: grid;
+  container-type: inline-size;
+}
+.m-best-seven > .m-seven {
+  width: min(100%, 66vh * var(--ratio));
+}
+.m-more {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+@media (max-width: 1100px) {
+  .m-find {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m-best {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m-best-seven {
+    position: static;
+  }
+}
+@media (max-width: 600px) {
+  .m-find {
+    margin-bottom: 1rem;
+  }
+  .m-tile {
+    height: 8.25rem;
+    padding: 0.625rem 0.75rem;
+  }
+  .m-tile-name {
+    max-width: 78%;
+    font-size: 1.375rem;
+  }
+  .m-tile-name > :first-child,
+  .m-tile-note > .k-stars {
+    display: none;
+  }
+  .m-tile-name > :last-child {
+    display: block;
+  }
+  .m-filters > .k-field {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .m-podium {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(var(--pad-l) * -1) calc(var(--pad-r) * -1);
+    padding: 0.25rem var(--pad-r) 0.25rem var(--pad-l);
+  }
+  .m-podium > .k-pc {
+    flex: none;
+    width: 11.5rem;
+  }
+  .m-tabbed .m-top {
+    flex-wrap: wrap;
+  }
+  .m-tabbed .m-aside {
+    width: 100%;
+  }
+}
+
+/* two players */
+.m-compare {
+  display: grid;
+  grid-template: 'a radar b' auto 'a facts b' 1fr 'families families families' auto / minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem 2.5rem;
+}
+.m-slot {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+.m-slot--a { grid-area: a; }
+.m-slot--b { grid-area: b; justify-items: end; }
+.m-slot > .k-pc {
+  --u: clamp(0.8rem, 1.5vw, 1.625rem);
+}
+.m-compare-radar {
+  grid-area: radar;
+  justify-self: center;
+  max-width: 27rem;
+}
+.m-compare-no {
+  max-width: 34ch;
+  padding: 2rem 0;
+  text-align: center;
+}
+.m-compare-facts {
+  grid-area: facts;
+  display: grid;
+}
+.m-compare-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+  border-bottom: var(--hair) solid var(--rule);
+}
+.m-compare-facts dt {
+  text-align: center;
+}
+.m-compare-facts dd {
+  font-weight: 600;
+  font-stretch: var(--w-snug);
+}
+.m-compare-facts dd.t-num {
+  font-size: 2.25rem;
+  font-weight: 800;
+  font-stretch: var(--w-tight);
+}
+.m-compare-facts dd:first-child {
+  text-align: right;
+}
+.m-families {
+  grid-area: families;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14.5rem, 100%), 1fr));
+  gap: 1.5rem 2.25rem;
+}
+.m-families > section {
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+}
+@media (max-width: 760px) {
+  .m-compare {
+    grid-template: 'a b' auto 'radar radar' auto 'facts facts' auto 'families families' auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.25rem 0.75rem;
+  }
+  .m-slot > .k-pc {
+    --u: min(1rem, 3.4vw);
+  }
+  .m-compare-facts > div {
+    grid-template-columns: minmax(0, 1fr) 5rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+}
+
+/* ---------------- one team ---------------- */
+.m-teampage .m-body {
+  padding: 0;
+}
+.m-banner {
+  position: relative;
+  display: grid;
+  grid-template: 'crest level shirts' auto 'crest facts shirts' auto / clamp(5rem, 9vw, 9rem) minmax(0, 1fr) clamp(16rem, 34vw, 34rem);
+  align-content: center;
+  align-items: center;
+  gap: 1rem 2.25rem;
+  padding: 0.75rem var(--pad-r) 1.5rem var(--pad-l);
+  overflow: hidden;
+  color: var(--fg);
+  background: var(--bg);
+}
+/* the shirts stand in the goal area */
+.m-banner::before {
+  content: '';
+  position: absolute;
+  right: calc(var(--pad-r) - 1rem);
+  bottom: 0;
+  width: clamp(18rem, 37vw, 37rem);
+  height: 100%;
+  background: var(--well);
+  border-radius: 40% 40% 0 0 / 100% 100% 0 0;
+}
+.m-banner > * {
+  position: relative;
+}
+.m-banner-crest {
+  grid-area: crest;
+}
+.m-banner-level {
+  grid-area: level;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 2rem;
+}
+.m-banner-level dd {
+  font-size: 2.5rem;
+}
+.m-banner-facts {
+  grid-area: facts;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+}
+.m-banner-facts dt {
+  color: var(--fg-2);
+}
+.m-banner-shirts {
+  grid-area: shirts;
+  align-self: end;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* cut by the edge of the zone, like a player in the picture */
+  margin-bottom: -4.5rem;
+}
+.m-banner-shirts > svg {
+  width: 38%;
+  margin-inline: -2%;
+}
+.m-banner-shirts > :nth-child(1) { width: 28%; }
+.m-banner-shirts > :nth-child(2) { width: 32%; }
+.m-squad {
+  padding: 1rem var(--pad-r) 1.5rem var(--pad-l);
+}
+.m-squad-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.m-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11.5rem, 46%), 1fr));
+  gap: 0.875rem;
+}
+.m-cards > .k-pc {
+  width: 100%;
+  max-width: 15rem;
+}
+@media (max-aspect-ratio: 9/10) {
+  .m-banner {
+    grid-template: 'crest level' auto 'facts facts' auto 'shirts shirts' auto / 4.5rem minmax(0, 1fr);
+    gap: 1rem;
+    padding-bottom: 0;
+  }
+  .m-banner::before {
+    right: 12%;
+    width: 76%;
+    height: 46%;
+  }
+  .m-banner-level .k-ratings {
+    gap: 1rem;
+  }
+  .m-banner-level dd {
+    font-size: 2rem;
+  }
+  .m-banner-shirts {
+    width: min(22rem, 92%);
+    justify-self: center;
+    margin-bottom: -3.5rem;
+  }
+}
+@media (max-height: 480px) {
+  .m-banner {
+    padding-block: 0.25rem 0.75rem;
+    gap: 0.5rem 1.5rem;
+  }
+}
+
+/* ---------------- one player ---------------- */
+.m-sheet {
+  display: grid;
+  grid-template: 'hero radar facts' auto 'families families families' auto 'teams teams teams' auto / minmax(0, 1.5fr) minmax(0, 1fr) minmax(16rem, 0.9fr);
+  gap: 1.75rem 2.5rem;
+}
+.m-hero {
+  grid-area: hero;
+  position: relative;
+  display: grid;
+  height: clamp(19rem, 43vh, 34rem);
+  /* out to the edge of the screen, with one quarter of the goal area */
+  margin-left: calc(var(--pad-l) * -1);
+  padding: 0.75rem 0 1.25rem var(--pad-l);
+  overflow: hidden;
+  color: var(--fg);
+  background: var(--bg);
+  border-radius: 0 var(--r) clamp(5rem, 14vw, 13rem) 0;
+}
+.m-hero::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 84%;
+  aspect-ratio: 1;
+  background: var(--well);
+  border-radius: 100% 0 0 0;
+}
+.m-hero-num {
+  position: absolute;
+  right: 4%;
+  top: 6%;
+  font-size: clamp(9rem, 26vh, 19rem);
+  color: var(--fg);
+  opacity: 0.14;
+}
+.m-hero .k-portrait {
+  position: absolute;
+  right: 3%;
+  bottom: 0;
+  height: 97%;
+  aspect-ratio: 4 / 5;
+}
+.m-hero-id {
+  position: relative;
+  align-self: end;
+  display: grid;
+  justify-items: start;
+  gap: 0.375rem;
+  max-width: 52%;
+}
+.m-hero-rating {
+  font-size: clamp(6.5rem, 21vh, 14rem);
+  letter-spacing: -0.02em;
+}
+.m-hero-team {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.m-sheet-radar {
+  grid-area: radar;
+  align-self: center;
+}
+.m-facts {
+  grid-area: facts;
+  align-self: center;
+}
+.m-facts dl > div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.4375rem 0;
+  border-bottom: var(--hair) solid var(--rule);
+}
+.m-facts dd {
+  font-weight: 600;
+  font-stretch: var(--w-snug);
+}
+.m-facts > p {
+  margin-top: 0.5rem;
+}
+.m-sheet-teams {
+  grid-area: teams;
+  margin-bottom: 0.5rem;
+}
+@media (max-width: 1100px) {
+  .m-sheet {
+    grid-template: 'hero hero' auto 'radar facts' auto 'families families' auto 'teams teams' auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.5rem 2rem;
+  }
+  .m-hero {
+    margin-right: calc(var(--pad-r) * -1);
+  }
+}
+@media (max-width: 600px) {
+  .m-sheet {
+    grid-template: 'hero' auto 'radar' auto 'facts' auto 'families' auto 'teams' auto / minmax(0, 1fr);
+  }
+  .m-hero {
+    height: clamp(17rem, 40vh, 24rem);
+  }
+  .m-hero-id {
+    max-width: 62%;
+  }
+}
+@media (max-height: 480px) {
+  .m-hero {
+    height: 15.5rem;
+  }
+  .m-hero-rating {
+    font-size: 7rem;
+  }
+}
+
+/* ---------------- appearance ---------------- */
+.m-look-body {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 1.75rem;
+}
+.m-look-face {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: var(--r) var(--r) clamp(4rem, 12vw, 9rem) var(--r);
+}
+.m-look-face .k-portrait {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+}
+.m-look-tools {
+  display: grid;
+  align-content: start;
+  gap: 1.125rem;
+}
+.m-look-hair .k-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 600px) {
+  .m-look-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .m-look-face {
+    z-index: 2;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m-look-face .k-portrait {
+    width: auto;
+    height: 34vh;
   }
 }

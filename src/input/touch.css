@@ -67,7 +67,8 @@
 .tc-shoot { background: var(--tc-area); border-color: var(--tc-line); color: var(--tc-ink); font-size: calc(31px * var(--k, 1)); font-weight: 850; font-stretch: 66%; }
 .tc-shoot.tc-long { font-size: calc(20px * var(--k, 1)); }
 .tc-btn.tc-down { background: var(--tc-resin); border-color: var(--tc-ink); color: var(--tc-ink); transform: scale(0.93); }
-/* what has no effect at the moment steps back */
+/* what has no effect at the moment steps back, after a moment: during a pass the ball belongs to nobody and the buttons must not blink */
+.tc[data-now='wait'] .tc-btn, .tc[data-now='support'] .tc-btn { transition-delay: 0ms, 420ms; }
 .tc[data-now='wait'] .tc-btn { opacity: 0.4; }
 .tc[data-now='support'] .tc-shoot, .tc[data-now='support'] .tc-feint, .tc[data-now='support'] .tc-special { opacity: 0.62; }
 .tc[data-now='throw'] .tc-pass, .tc[data-now='throw'] .tc-sprint { opacity: 0.35; }

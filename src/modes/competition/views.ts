@@ -152,8 +152,20 @@ export interface PlayerTotals {
 
 export interface PlayerFilter { team?: string; stage?: string; day?: number; }
 
+/** the same totals serve several rankings of a screen; a competition never changes, a new one replaces it */
+const totalsOf = new WeakMap<Competition, Map<string, readonly PlayerTotals[]>>();
+
 /** totals of every player who has played, in no special order */
-export function playerTotals(s: Competition, filter: PlayerFilter = {}): PlayerTotals[] {
+export function playerTotals(s: Competition, filter: PlayerFilter = {}): readonly PlayerTotals[] {
+  const key = `${filter.team ?? ''}|${filter.stage ?? ''}|${filter.day ?? ''}`;
+  let known = totalsOf.get(s);
+  if (!known) totalsOf.set(s, (known = new Map()));
+  let totals = known.get(key);
+  if (!totals) known.set(key, (totals = addUp(s, filter)));
+  return totals;
+}
+
+function addUp(s: Competition, filter: PlayerFilter): PlayerTotals[] {
   const all = new Map<string, PlayerTotals>();
   const add = (team: string, p: PlayerStats, mvp: boolean) => {
     const key = `${team} ${p.pid}`;
@@ -190,14 +202,20 @@ export const RANKINGS: readonly { key: RankingKey; label: string }[] = [
 
 export const saveRate = (p: Pick<PlayerTotals, 'saves' | 'faced'>) => (p.faced ? p.saves / p.faced : 0);
 
-/** best players first. `saveRate` and `note` only count players who have played enough: half of the matches of their team */
+/**
+ * Best players first. `note` only counts players who took part in half of the matches of their team, `saveRate` the goalkeepers who faced
+ * almost a third of the shots received by their team.
+ */
 export function ranking(s: Competition, key: RankingKey, limit = 20, filter: PlayerFilter = {}): PlayerTotals[] {
   const totals = playerTotals(s, filter);
-  const most = new Map<string, number>();
-  for (const p of totals) most.set(p.team, Math.max(most.get(p.team) ?? 0, p.matches));
-  // a goalkeeper on court for half of the matches receives about 18 shots in each of them
-  const enough = (p: PlayerTotals) => (key === 'saveRate' ? p.faced >= 9 * most.get(p.team)! : key === 'note' ? 2 * p.matches >= most.get(p.team)! : true);
+  const matches = new Map<string, number>(), faced = new Map<string, number>();
+  for (const p of totals) {
+    matches.set(p.team, Math.max(matches.get(p.team) ?? 0, p.matches));
+    faced.set(p.team, (faced.get(p.team) ?? 0) + p.faced);
+  }
+  const enough = (p: PlayerTotals) => (key === 'saveRate' ? p.faced >= 0.3 * faced.get(p.team)! : key === 'note' ? 2 * p.matches >= matches.get(p.team)! : true);
   const value = (p: PlayerTotals) => (key === 'saveRate' ? saveRate(p) : p[key]);
+  // same number of goals: fewer matches first, then fewer shots
   const second = (p: PlayerTotals) => (key === 'saveRate' ? p.saves : key === 'goals' ? -p.matches * 1000 - p.shots : p.goals + p.saves);
   return totals.filter((p) => enough(p) && value(p) > 0)
     .sort((a, b) => value(b) - value(a) || second(b) - second(a) || (a.pid < b.pid ? -1 : 1)).slice(0, limit);
@@ -303,7 +321,10 @@ export function trophies(db: Database, s: Competition, team?: string): Trophy[] 
   const out: Trophy[] = [{ kind: 'champion', name: titleOf(s), team: champion }];
   if (second) out.push({ kind: 'second', name: MEDALS[s.format][0], team: second });
   if (third && s.format !== 'league') out.push({ kind: 'third', name: MEDALS[s.format][1], team: third });
-  const scorer = topScorers(s, 1)[0], keeper = topKeepers(s, 1)[0], player = bestTeam(db, s).sort((a, b) => b.note - a.note || (a.pid < b.pid ? -1 : 1))[0];
+  // the best goalkeeper went far enough in the competition
+  const most = playerTotals(s).reduce((m, p) => Math.max(m, p.matches), 0);
+  const scorer = topScorers(s, 1)[0], keeper = topKeepers(s, 200).find((p) => 2 * p.matches >= most);
+  const player = bestTeam(db, s).sort((a, b) => b.note - a.note || (a.pid < b.pid ? -1 : 1))[0];
   if (scorer) out.push({ kind: 'scorer', name: 'Meilleur buteur', team: scorer.team, pid: scorer.pid, value: scorer.goals });
   if (keeper) out.push({ kind: 'keeper', name: 'Meilleur gardien', team: keeper.team, pid: keeper.pid, value: Math.round(100 * saveRate(keeper)) });
   if (player) out.push({ kind: 'player', name: 'Meilleur joueur', team: player.team, pid: player.pid, value: player.note });

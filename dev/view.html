@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<!-- same root as the game: the assets are asked with relative addresses -->
+<base href="/">
 <title>Vue 3D : page d’essai</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -14,6 +16,6 @@
 <body>
 <canvas id="view"></canvas>
 <div id="info"></div>
-<script type="module" src="./view.ts"></script>
+<script type="module" src="/dev/view.ts"></script>
 </body>
 </html>

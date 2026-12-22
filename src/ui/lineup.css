@@ -58,9 +58,12 @@
   position: absolute;
   right: 0;
   top: 0;
+  /* outlined like the shirt: a coral badge must read on the goal area */
+  box-shadow: 0 0 0 0.125rem var(--ink);
 }
 .l-seat-name {
-  max-width: 100%;
+  /* a long name may leave the seat: its neighbours are far */
+  max-width: 138%;
   margin-top: 0.125rem;
   overflow: hidden;
   text-overflow: ellipsis;

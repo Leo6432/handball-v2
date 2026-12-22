@@ -70,7 +70,7 @@ export function Radar({ axes, series, class: cls, min = 30, max = 99 }: { axes: 
   const duo = series.length > 1;
   return (
     <figure class={cx('k-radar', duo && 'k-radar--duo', cls)}>
-      <svg viewBox={duo ? '-172 -128 344 256' : '-160 -146 320 294'} role="img" aria-label={series.map((s) => `${s.name} : ${axes.map((a, i) => `${a} ${s.values[i]}`).join(', ')}`).join('. ')}>
+      <svg viewBox={duo ? '-172 -128 344 266' : '-160 -146 320 294'} role="img" aria-label={series.map((s) => `${s.name} : ${axes.map((a, i) => `${a} ${s.values[i]}`).join(', ')}`).join('. ')}>
         <g class="k-radar-grid">
           {[1, 0.75, 0.5, 0.25].map((k) => <path key={k} d={ring(R * k)} />)}
           <path d={Array.from({ length: n }, (_, i) => `M0 0L${text(at(i, R))}`).join('')} />

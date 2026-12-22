@@ -4,9 +4,9 @@ import { Icon } from '../kit';
 import type { IconName } from '../kit';
 import type { HudState } from './state';
 
-function Tool({ icon, label, onPress, children }: { icon?: IconName; label: string; onPress: () => void; children?: ComponentChildren }) {
+function Tool({ name, icon, label, onPress, children }: { name: string; icon?: IconName; label: string; onPress: () => void; children?: ComponentChildren }) {
   // never in the tab order: Space and Enter belong to the game
-  return <button type="button" class="h-tool" tabIndex={-1} aria-label={label} data-sound="none" onClick={onPress}>{icon && <Icon name={icon} size="1.375rem" />}{children && <span>{children}</span>}</button>;
+  return <button type="button" class={`h-tool h-tool--${name}`} tabIndex={-1} aria-label={label} data-sound="none" onClick={onPress}>{icon && <Icon name={icon} size="1.375rem" />}{children && <span>{children}</span>}</button>;
 }
 
 export function Tools({ state, touch, onPause, onTactic, onTimeout }: { state: HudState; touch: boolean; onPause: () => void; onTactic: () => void; onTimeout: (() => void) | null }) {
@@ -14,9 +14,9 @@ export function Tools({ state, touch, onPause, onTactic, onTimeout }: { state: H
   return (
     <div class="h-tools">
       {net && <Signal quality={net.quality} ping={net.ping} />}
-      {touch && <Tool label="Changer de tactique" onPress={onTactic}>Tactique</Tool>}
-      {touch && onTimeout && <Tool label="Demander un temps mort" onPress={onTimeout}>Temps mort</Tool>}
-      <Tool icon="pause" label="Pause" onPress={onPause} />
+      {touch && <Tool name="tactic" label="Changer de tactique" onPress={onTactic}>Tactique</Tool>}
+      {touch && onTimeout && <Tool name="timeout" label="Demander un temps mort" onPress={onTimeout}>Temps mort</Tool>}
+      <Tool name="pause" icon="pause" label="Pause" onPress={onPause} />
     </div>
   );
 }

@@ -41,23 +41,24 @@ export function sense(w: World): void {
 }
 
 /**
- * Risk (0..1) that an opponent of `a` touches a pass from (ax, ay, az) to (bx, by, bz) flying at `speed` m/s.
- * Same reasoning as the interception itself: reaction, way of the ball, reach of the arms.
+ * Risk (0..1) that an opponent of `a` touches a pass thrown in `wait` seconds from the height ay to (bx, by, bz) at
+ * `speed` m/s. Same reasoning as the interception itself: reaction, way of the ball, reach of the arms.
  */
-export function passRisk(w: World, a: Athlete, ay: number, bx: number, by: number, bz: number, speed: number): number {
-  const T = TUNING.intercept;
-  const dx = bx - a.x, dz = bz - a.z, l = Math.max(0.1, Math.hypot(dx, dz));
+export function passRisk(w: World, a: Athlete, wait: number, ay: number, bx: number, by: number, bz: number, speed: number): number {
+  const T = TUNING.intercept, ax = a.x + a.vx * wait, az = a.z + a.vz * wait;
+  const dx = bx - ax, dz = bz - az, l = Math.max(0.1, Math.hypot(dx, dz));
   const ux = dx / l, uz = dz / l;
   let safe = 1;
   const start = first(a.side === 0 ? 1 : 0);
   for (let i = start; i < start + 7; i++) {
     const o = w.athletes[i];
     if (!plays(o) || isDown(o.act)) continue;
-    const along = Math.min(l + 0.3, (o.x - a.x) * ux + (o.z - a.z) * uz);
-    if (along < 0.2) continue;
+    // where he will be when the ball passes him, if he goes on
+    let ox = o.x + o.vx * wait * 0.8 - ax, oz = o.z + o.vz * wait * 0.8 - az;
+    const along = Math.min(l + 0.3, ox * ux + oz * uz);
+    if (along < 0.1) continue;
     const t = along / speed;
-    // where he will be, if he goes on
-    const ox = o.x + o.vx * t * 0.7 - a.x, oz = o.z + o.vz * t * 0.7 - a.z;
+    ox += o.vx * t * 0.7; oz += o.vz * t * 0.7;
     const d = Math.abs(ox * uz - oz * ux);
     if (d > 2.6) continue;
     const y = heightAt(ay, by, l, Math.min(along, l), speed);
@@ -65,7 +66,8 @@ export function passRisk(w: World, a: Athlete, ay: number, bx: number, by: numbe
     if (y > o.skill.reachUp + 0.12) continue;
     const time = Math.max(0, t - byQuality(T.react, q));
     const hand = 0.3 + Math.min(o.skill.reachOut - 0.2, time * T.arm) + Math.min(1.1, time * 2.2);
-    const wall = d < 0.34 && y < Math.max(armsTop(o), o.y + 1.65) ? 0.8 : 0; // straight into the body or the raised arms
+    const wide = along < 1.1 ? 0.42 : 0.6; // straight into the body or the raised arms; the hand goes around the closest ones
+    const wall = d < wide && y < Math.max(armsTop(o), o.y + 1.6) ? 0.85 * clamp01((wide - d) / 0.25) : 0;
     const touch = time > 0 ? byQuality(T.touch, q) * clamp01((hand - d) / 0.45) : 0;
     safe *= 1 - Math.max(wall, touch);
   }

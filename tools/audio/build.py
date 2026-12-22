@@ -24,6 +24,7 @@ import numpy as np
 
 import court
 import crowd
+import hall
 import music
 from dsp import FS, decode, encode_mp3, fade, limit, loudest, lufs, samples, true_peak, undb
 
@@ -52,6 +53,14 @@ SPRITES = {
                              (court, 'horn', 2), (court, 'drum', 3), (court, 'tom', 3), (court, 'bench', 6)]),
     'ui': (96, 15500, 2, [(music, 'uiMove', 3), (music, 'uiOk', 1), (music, 'uiBack', 1), (music, 'uiError', 1), (music, 'uiWhoosh', 1), (music, 'uiReveal', 1)]),
 }
+
+
+def space(_=0):
+    """Answer of the hall to a sound of the court, without the direct sound: the engine sends the ball and the whistles through it."""
+    return hall.impulse((1.5, 1.2, 0.5), 2.6)
+
+
+SPRITES['space'] = (128, 16000, 2, [(sys.modules[__name__], 'space', 1)])
 
 
 def everything():

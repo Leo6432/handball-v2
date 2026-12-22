@@ -93,7 +93,7 @@ export class AthleteAnimator implements Animator {
     dt = dt > 0 ? Math.min(dt, 0.1) : 0;
     const { root, loco, layer, body, hands, rootQ, pose, rig } = this;
     if (this.clip) { this.clip = null; this.reset(); }
-    if (root.update(p, dt)) { this.reset(); root.update(p, 0); }
+    if (root.update(p, dt, layer.active && !layer.upper ? 1 - layer.legs : 1)) { this.reset(); root.update(p, 0); }
     const fresh = this.fresh, left = p.hand === 'L' || this.left;
     this.frame = p;
     qAxis(rootQ, 0, 0, 1, 0, Math.PI / 2 - root.yaw);
@@ -114,12 +114,12 @@ export class AthleteAnimator implements Animator {
       layer.advance(p, root, dt);
       if (loco.restarted && !(layer.active && !layer.upper)) this.inertia.start(0.2);
     }
-    if (layer.active) layer.sample();
+    if (layer.active) { layer.sample(); layer.leads(); }
     compose(target, base, layer.active ? layer : null);
     this.inertia.apply(pose, target, dt);
 
     /* breath, personal posture */
-    const tired = Math.max(0, Math.min(1, loco.tired[0])), down = isDown(p.act) || p.act === Act.GetUp;
+    const tired = Math.max(0, Math.min(1, loco.tired[0]));
     this.look.breathe(pose, tired * (1 - ramp(root.speed, 3, 6) * 0.5), dt);
     this.posture(pose, tired);
 
@@ -138,11 +138,12 @@ export class AthleteAnimator implements Animator {
     this.contacts(p);
     const steps = !loco.gait && inAction < 0.5;
     this.reachFoot(pose, dt);
-    this.feet.update(pose, root, rootQ, this.contact, this.landIn, this.swing, steps, v[0], v[2], dt, ctx.detail && !down);
+    this.feet.takesOff = layer.active && layer.takesOff;
+    this.feet.update(pose, root, rootQ, this.contact, this.landIn, this.swing, steps, v[0], v[2], dt, ctx.detail);
     this.legs(pose, dt, steps);
 
     /* gaze, hands, fingers */
-    if (ctx.detail) this.look.update(body, pose, p.lx, p.ly, p.lz, this.gaze(p), dt);
+    if (ctx.detail) this.look.update(body, pose, p.lx, p.ly, p.lz, this.gaze(p), layer.active ? 0 : 1, dt);
     hands.solve(body, p, ctx, left, dt);
     this.elbows();
     this.grip(p, left, dt, ctx.detail);
@@ -179,7 +180,7 @@ export class AthleteAnimator implements Animator {
     const { root, body, pose, rootQ, leanQ, lean, rig } = this;
     // lean into the acceleration: the feet go away on the other side, the hips come forward
     if (fresh) { this.free[0] = 1 - 0.75 * inAction; this.free[1] = 0; lean.fill(0); this.drop.fill(0); this.bump.fill(0); }
-    spring(this.free, 0, root.air ? 0 : 1 - 0.75 * inAction, 10, dt);
+    spring(this.free, 0, root.air ? 0 : 1 - 0.75 * inAction, root.air ? 18 : 10, dt);
     const keep = Math.max(0, this.free[0]), gain = 0.062 * keep;
     let lx = root.ax[0] * gain, lz = root.az[0] * gain;
     const l = Math.hypot(lx, lz), most = 0.34;
@@ -250,17 +251,19 @@ export class AthleteAnimator implements Animator {
     const { layer, loco, contact, landIn, swing, root } = this;
     const clip = layer.clip;
     if (clip && !layer.upper && layer.legs > 0.5 && (clip.contacts[0].length || clip.contacts[1].length)) {
-      const rate = Math.max(0.2, layer.rate);
+      const rate = Math.max(0.2, layer.rate), t = layer.time, lying = isDown(p.act);
       for (let f = 0; f < 2; f++) {
-        contact[f] = !root.air && clip.contact(f, layer.time, layer.mirror);
+        // a jump that the simulation does not make: he stays on his toes
+        contact[f] = !root.air && !lying && (layer.grounded || clip.contact(f, t, layer.mirror));
+        landIn[f] = swing[f] = 0;
+        if (contact[f]) continue;
         const c = clip.contacts[layer.mirror ? 1 - f : f];
-        let next = 0.3;
-        for (let i = 0; i < c.length; i += 2) if (c[i] > layer.time) { next = (c[i] - layer.time) / rate; break; }
-        landIn[f] = contact[f] ? 0 : next;
-        swing[f] = 0;
+        let last = 0, next = clip.end;
+        for (let i = 0; i < c.length; i += 2) { if (c[i] > t) { next = c[i]; break; } last = c[i + 1]; }
+        landIn[f] = Math.max(0, next - t) / rate;
+        swing[f] = Math.max(0.02, Math.min(0.98, (t - last) / Math.max(0.05, next - last)));
       }
     } else for (let f = 0; f < 2; f++) { contact[f] = loco.contact[f]; landIn[f] = loco.landIn[f]; swing[f] = loco.swing[f]; }
-    void p;
   }
 
   /** foot of a goalkeeper towards a low ball: changes the pose, the rest follows */
@@ -268,9 +271,9 @@ export class AthleteAnimator implements Animator {
     const { hands, kick, kickGoal } = this, f = hands.foot;
     kickGoal[0] = kickGoal[1] = 0;
     if (f >= 0) {
-      const i = f * 3, t = hands.footGoal, w = hands.arms[f].reach * (1 - ramp(t[1], 0.35, 0.7));
-      kickGoal[0] = Math.max(-0.45, Math.min(0.45, t[0] - pose.foot[i])) * w;
-      kickGoal[1] = Math.max(-0.25, Math.min(0.25, t[2] - pose.foot[i + 2] - 0.05)) * w;
+      const i = f * 3, t = hands.footGoal, lead = this.layer.footLead, w = hands.arms[f].reach * (1 - ramp(t[1], 0.35, 0.7));
+      kickGoal[0] = Math.max(-0.45, Math.min(0.45, t[0] - pose.foot[i] - lead[i])) * w;
+      kickGoal[1] = Math.max(-0.25, Math.min(0.25, t[2] - pose.foot[i + 2] - lead[i + 2] - 0.05)) * w;
       if (this.kickFoot !== f) { this.kickFoot = f; kick.reset(); }
     }
     if ((f >= 0) !== this.kicking) { this.kicking = f >= 0; kick.start(0.24); }
@@ -323,7 +326,7 @@ export class AthleteAnimator implements Animator {
       // only near the floor: a foot in the air keeps the toes of the clip
       const toe = this.toes[s];
       const bend = Math.min(1.3, softPlus(least - angle, 0.09)) * ramp(room / length, -0.98, -0.6);
-      if (this.fresh) { toe[0] = bend; toe[1] = 0; } else spring(toe, 0, bend, 60, dt);
+      if (this.fresh) { toe[0] = bend; toe[1] = 0; } else spring(toe, 0, bend, bend > toe[0] ? 60 : 28, dt); // pushed by the floor, then given back slowly
       const lift = toe[0];
       if (lift > 1e-5) { qAxis(q, 0, ax, ay, az, -lift); qMul(w, toes * 4, q, 0, w, toes * 4); }
     }

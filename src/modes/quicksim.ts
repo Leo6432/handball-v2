@@ -311,6 +311,12 @@ export function quickSim(home: TeamSetup, away: TeamSetup, options: QuickOptions
         const { sevenShots, sevenGoals, red } = a.seven.stats;
         const ready = !red && a.seven.backAt <= now && sevenShots - sevenGoals < 2;
         const thrower = ready ? a.seven : choose(onCourt, (l) => l.sevens);
+        if (!onCourt.includes(thrower)) {
+          // a specialist comes from the bench for a few seconds, in the place of a team-mate
+          const mate = rng.pick(onCourt), seconds = Math.min(10, mate.stats.time);
+          mate.stats.time -= seconds;
+          thrower.stats.time += seconds;
+        }
         ending = shoot(a, d, thrower, 'sept', now, advantage, []);
         tries = 1;
       }

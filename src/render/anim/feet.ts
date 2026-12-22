@@ -24,8 +24,10 @@ const STEP_TIME = 0.29, STEP_LIFT = 0.055;
 const FAR = 0.115, TURNED = 0.42;
 /** largest angle between a foot in contact and the pose, rad */
 const PIVOT = 0.6;
-/** longest offset of a foot in contact before it lets go, m */
-const LONGEST = 0.3;
+/** longest offset of a foot in contact before it lets go, m; the foot of a take-off waits for the flight */
+const LONGEST = 0.3, TAKE_OFF = 0.65;
+/** seconds for the height of a foot to go back to the pose at a take-off */
+const TAKE_OFF_RISE = 0.14;
 /** height of the sole during a swing, at least, m */
 const CLEAR = 0.022;
 /** a foot slows down to the speed of the floor during the last moments of its swing, s */
@@ -54,19 +56,23 @@ class Foot {
   readonly heel = vec(3);
   readonly ball = vec(3);
   heading = 0;
-  /** place of the ball of the foot in the pose, one image ago */
-  readonly was = vec(2);
+  /** place of the ball of the foot in the pose and height of the sole, one image ago */
+  readonly was = vec(3);
+  /** it has slowed down for a landing that has not come yet */
+  braked = false;
+  /** the way back is a real step, that nothing shortens */
+  step = false;
 
   /** the offset goes to (gx, gz, gyaw) in `time` seconds */
-  free(time: number, lift: number, gx = 0, gz = 0, gyaw = 0) {
-    this.planted = false;
-    this.t = 0; this.time = time; this.lift = lift;
+  free(time: number, lift: number, gx = 0, gz = 0, gyaw = 0, rise = this.planted ? 0.035 : 0.12) {
+    this.height.start(rise);
+    this.planted = this.braked = false;
+    this.t = 0; this.time = time; this.lift = lift; this.step = lift > 0;
     this.goal[0] = gx; this.goal[1] = gz; this.goal[2] = gyaw;
     for (let k = 0; k < 3; k++) { this.x0[k] = this.o[k] - this.goal[k]; this.v0[k] = this.speed[k]; }
-    this.height.start(0.035);
   }
 
-  land() { this.planted = true; this.age = 0; this.t = this.time; this.height.start(0.05); }
+  land() { this.planted = true; this.braked = false; this.age = 0; this.t = this.time; this.height.start(0.05); }
 
   /** true while a small step or a swing brings the foot back */
   get moving() { return !this.planted && this.t < this.time; }
@@ -82,12 +88,13 @@ class Foot {
 
   /** the drawn foot takes the share `w` of the speed of the floor while the pose moves by (dx, dz) */
   brake(dx: number, dz: number, w: number, dt: number) {
+    if (w <= 0) { if (this.braked) this.free(0.16, 0); return; }
     // the way back of the offset stops too
-    const { o, x0, v0, goal } = this, bx = this.speed[0] * dt, bz = this.speed[1] * dt;
-    goal[0] -= (dx + bx) * w; goal[1] -= (dz + bz) * w;
-    o[0] -= (dx + bx) * w; o[1] -= (dz + bz) * w;
-    this.speed[0] -= ((dx + bx) * w) / dt; this.speed[1] -= ((dz + bz) * w) / dt;
-    void x0; void v0;
+    const { o, goal, speed } = this, x = (dx + speed[0] * dt) * w, z = (dz + speed[1] * dt) * w;
+    this.braked = true;
+    goal[0] -= x; goal[1] -= z;
+    o[0] -= x; o[1] -= z;
+    speed[0] -= x / dt; speed[1] -= z / dt;
   }
 }
 
@@ -104,6 +111,9 @@ export class Feet {
   readonly strike = vec(6);
   private fresh = true;
   private stood = true;
+  private flying = false;
+  /** he is about to jump */
+  takesOff = false;
 
   constructor(private readonly rig: RigData) {}
 
@@ -137,17 +147,25 @@ export class Feet {
       } else if (dt > 0) {
         const other = this.feet[1 - f];
         // he stops with a foot in the air: it ends as a small step
-        if (standing && !this.stood && !s.planted && !root.air) s.free(0.26, 0.03);
+        if (standing && !this.stood && !s.planted && !s.step && !root.air) s.free(0.26, 0.03);
+        // both feet have left the floor: they go back to the pose
+        if (root.air && !this.flying && !s.planted) s.free(0.2, 0, 0, 0, 0, TAKE_OFF_RISE);
         if (s.planted) {
           s.age += dt;
           if (!down) {
-            s.free(root.air ? 0.22 : Math.min(0.4, Math.max(0.12, landIn[f] * 0.92)), 0);
+            // at a take-off the pose may already be high above the foot: it does not jump there
+            if (root.air || this.takesOff) s.free(0.22, 0, 0, 0, 0, TAKE_OFF_RISE);
+            else s.free(Math.min(0.4, Math.max(0.12, landIn[f] * 0.92)), 0);
             s.relax(dt);
           }
         } else {
           s.relax(dt);
-          if (!standing) s.brake(ax + b[0] - s.was[0], az + b[2] - s.was[1], ease(1 - Math.min(1, landIn[f] / SOFT)), dt);
-          const arrived = standing ? s.t >= s.time : s.t >= Math.min(s.time, 0.08);
+          if (!standing) {
+            // a foot that should already be on the floor (an action has just started) lands when it gets there
+            const fall = (s.was[2] - low) / dt, soon = root.air ? 1 : contact[f] ? Math.max(s.step ? s.time - s.t : 0, (low - 0.02) / Math.max(0.35, fall)) : landIn[f];
+            s.brake(ax + b[0] - s.was[0], az + b[2] - s.was[1], ease(1 - Math.min(1, Math.max(0, soon) / SOFT)), dt);
+          }
+          const arrived = standing || s.step ? s.t >= s.time : s.t >= Math.min(s.time, 0.08);
           if (down && arrived) {
             s.land();
             this.strike[i] = ax + b[0] + s.o[0]; this.strike[i + 1] = az + b[2] + s.o[1];
@@ -181,7 +199,11 @@ export class Feet {
               // lands a little ahead of the pose when the body is moving or turning
               s.free(time, STEP_LIFT * (0.6 + 0.4 * Math.min(1, need)), root.vx[0] * 0.13, root.vz[0] * 0.13, -softTurn(root.turn[0] * 0.1));
             }
-          } else if (e > LONGEST) s.free(0.17, 0.03);
+          } else if (e > (this.takesOff ? TAKE_OFF : LONGEST)) {
+            // the body moves more than the gesture: one more step, a little ahead of the pose
+            const mx = (ax + b[0] - s.was[0]) / dt, mz = (az + b[2] - s.was[1]) / dt, m = 0.16 / Math.max(0.8, Math.hypot(mx, mz));
+            s.free(0.19, 0.045, mx * m, mz * m);
+          }
         }
         spring(s.ground, 0, s.planted ? 1 : 0, 34, dt);
       }
@@ -189,21 +211,21 @@ export class Feet {
       // (it goes up at once, even when the cycle stands still in a change of direction)
       const m = swing[f] > 0 ? (swing[f] < 0.5 ? Math.max(swing[f], Math.min(0.5, s.t / 0.16)) : swing[f]) : 0;
       const u = (2 * m - 1) ** 2, bell = m > 0 ? 1 - u * u * u : 0;
-      up[0] = s.planted ? -low : root.air ? softPlus(-low, 0.012) : softPlus(CLEAR * bell - low, 0.008);
+      const rise = s.moving && s.lift > 0 ? s.lift * 16 * ((s.t / s.time) * (1 - s.t / s.time)) ** 2 : 0;
+      up[0] = s.planted ? -low : root.air ? softPlus(-low, 0.012) : softPlus(CLEAR * bell - low, 0.008) + rise;
       s.height.follow(up, dt);
 
       // drawn foot: turned about its ball, moved, put on the floor
       const c = Math.cos(s.o[2]), n = Math.sin(s.o[2]);
       const rx = -b[0], rz = -b[2]; // from the ball of the foot to the ankle
-      const rise = s.moving && s.lift > 0 ? s.lift * 16 * ((s.t / s.time) * (1 - s.t / s.time)) ** 2 : 0;
       ankle[i] = ax + b[0] + s.o[0] + rx * c + rz * n;
-      ankle[i + 1] = ay + Math.max(-low, s.height.value[0] + rise);
+      ankle[i + 1] = ay + Math.max(-low, s.height.value[0]);
       ankle[i + 2] = az + b[2] + s.o[1] + rz * c - rx * n;
       qAxis(turn, 0, 0, 1, 0, s.o[2]);
       qMul(rot, 0, turn, 0, rot, 0);
       copy4(q, f * 4, rot, 0);
       s.heading = heading;
-      s.was[0] = ax + b[0]; s.was[1] = az + b[2];
+      s.was[0] = ax + b[0]; s.was[1] = az + b[2]; s.was[2] = low;
       s.ball[0] = ax + b[0] + s.o[0]; s.ball[2] = az + b[2] + s.o[1];
       const hx = h[0] - b[0], hz = h[2] - b[2];
       s.heel[0] = s.ball[0] + hx * c + hz * n; s.heel[2] = s.ball[2] + hz * c - hx * n;
@@ -220,6 +242,7 @@ export class Feet {
     else { spring(this.shift, 0, tx, 14, dt); spring(this.shift, 2, tz, 14, dt); }
     this.fresh = !lock;
     this.stood = standing;
+    this.flying = root.air;
   }
 
   /** a leg cannot reach its foot any more: the foot lets go */

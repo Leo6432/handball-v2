@@ -21,7 +21,9 @@ export abstract class BaseLobby implements Lobby {
   state: LobbyState;
   private readonly listeners = new Set<(s: LobbyState) => void>();
   private readonly starters = new Set<(s: Session) => void>();
-  private readonly onHide = () => this.leave();
+  /** begun before anybody listened: a page that comes back into a match gets it together with its welcome */
+  private unheard: Session | null = null;
+  private readonly onHide = () => this.vanish();
 
   constructor(protected readonly c: LobbyContext, setup: OnlineSetup) {
     this.state = { code: c.code, you: '', phase: 'connecting', members: [], setup, kind: c.transport.kind };
@@ -36,6 +38,11 @@ export abstract class BaseLobby implements Lobby {
 
   onStart(cb: (session: Session) => void): () => void {
     this.starters.add(cb);
+    if (this.unheard) {
+      const session = this.unheard;
+      this.unheard = null;
+      queueMicrotask(() => { if (this.starters.has(cb)) cb(session); });
+    }
     return () => this.starters.delete(cb);
   }
 
@@ -47,7 +54,13 @@ export abstract class BaseLobby implements Lobby {
     for (const cb of [...this.listeners]) cb(this.state);
   }
 
-  protected begin(session: Session): void { for (const cb of [...this.starters]) cb(session); }
+  /** the page is being closed or loaded again */
+  protected vanish(): void { this.leave(); }
+
+  protected begin(session: Session): void {
+    this.unheard = this.starters.size ? null : session;
+    for (const cb of [...this.starters]) cb(session);
+  }
 
   protected end(): void { if (typeof window !== 'undefined') window.removeEventListener('pagehide', this.onHide); }
 

@@ -88,6 +88,7 @@ def axis_of(take, t):
     d = P[int(t * 120), IDX["neck_01"]] - P[int(t * 120), 0]
     return np.arctan2(d[0], d[2])
 
+
 def getup_f():
     """push-up, both feet jump forward under the body, stands"""
     m = S.piece("139_16", 1.62, 3.66, timing=[(1.62, 0.0), (2.2, 0.26), (2.95, 0.60), (3.66, 1.12)], face="end")
@@ -103,20 +104,20 @@ def getup_f():
     hop = 0.075 * np.sin(np.pi * np.clip((t - 0.16) / 0.36, 0, 1)) ** 1.2
     m = feet.legs(m, {s: P[:, IDX[f"foot_{s}"]] + np.stack([0 * t, hop, 0 * t], 1) for s in "lr"}, {s: W[:, IDX[f"foot_{s}"]].copy() for s in "lr"})
     # hands flat on the same place of the floor until the feet carry him
-    w = L.smoothstep(0.04, 0.18, t) * (1 - L.smoothstep(0.56, 0.72, t))
+    w = L.smoothstep(0.0, 0.2, t) * (1 - L.smoothstep(0.56, 0.72, t))
     for s in "lr":
         g = L.SG[s]
         m = L.reach(m, s, np.array([g * 0.34, 0.075, 0.40]), "world", pole=(1, 0.2, -0.8), pole_frame="world", weight=w)
         m = L.orient_hand(m, s, (0.15, 0.0, 1), (0, -1, 0), "world", weight=w, limit=95)
     m = L.gaze(m, L.track({0: 20, .3: 18, .6: 12, 1.12: 6}, t), 0, keep=0.4, weight=L.smoothstep(0.1, 0.4, t))
-    m = ground.settle(m)
+    m = ground.lift_limbs(ground.settle(L.untwist(m, 90)), only=("arm_l", "arm_r"))
     return S.finish("getup_f", m, 0.56, 1.12, grip=["flat", "flat"], source="CMU 139_16 + IK")
 
 
 def getup_b():
     """sits up with a swing of the arms, a hand on the floor, stands"""
     m = S.piece("140_08", 1.55, 5.15, timing=[(1.55, 0.0), (2.75, 0.32), (4.1, 0.68), (5.15, 1.2)], face="end")
-    m = ground.settle(m)
+    m = ground.lift_limbs(ground.settle(L.untwist(m)), only=("arm_l", "arm_r"))
     m = to_origin(m, LYING_B)
     return S.finish("getup_b", m, 0.62, 1.2, grip=["open", "open"], source="CMU 140_08")
 

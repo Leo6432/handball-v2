@@ -59,8 +59,8 @@
   text-decoration: none;
   letter-spacing: 0.01em;
 }
-.h-team--0 { box-shadow: inset 0.3125rem 0 0 var(--shirt-2); padding-left: 0.3125rem; border-top-left-radius: var(--r); }
-.h-team--1 { box-shadow: inset -0.3125rem 0 0 var(--shirt-2); padding-right: 0.3125rem; }
+.h-team--0 { box-shadow: inset -0.25rem 0 0 var(--shirt-2); padding-right: 0.25rem; border-top-left-radius: var(--r); }
+.h-team--1 { box-shadow: inset 0.25rem 0 0 var(--shirt-2); padding-left: 0.25rem; }
 .h-goals {
   display: grid;
   place-items: center;
@@ -137,7 +137,6 @@
   color: var(--ink);
   background: var(--area);
   border: 0.1875rem solid var(--line);
-  border-left: 0;
   border-radius: 0 var(--post) var(--post) 0;
 }
 .h-clock b { font-size: 1.75rem; }
@@ -258,7 +257,7 @@
   line-height: 1;
 }
 .h-tool:active { background: var(--ink); }
-.h-tool:last-child { border-top-right-radius: 1rem; border-bottom-right-radius: 1rem; }
+.h-tool--pause { border-top-right-radius: 1rem; border-bottom-right-radius: 1rem; }
 @media (hover: hover) {
   .h-tool:hover { background: var(--ink); }
 }
@@ -414,6 +413,7 @@
 .h-call > .h-back { height: 100%; align-self: auto; }
 .h-call--period { height: 3rem; }
 .h-call--period > b { font-size: 1.875rem; }
+.h-call sup { font-size: 0.55em; line-height: 0; vertical-align: 0.62em; }
 .is-leaving { animation: h-leave 170ms ease-in both; }
 @keyframes h-wipe {
   from { clip-path: inset(0 100% 0 0); }
@@ -460,8 +460,9 @@
 }
 .h-hints p.is-many { border-left: 0.25rem solid var(--who); }
 .h-hints span { display: inline-flex; align-items: center; gap: 0.4375rem; white-space: nowrap; }
-.h-low .h-hints { position: static; }
-.h-low .h-hints p { max-width: 100%; }
+.h-low .h-hints { position: static; max-width: 100%; }
+.h-low .h-hints p { max-width: 100%; justify-content: center; }
+.has-banner .h-hints { display: none; }
 
 /* ---------------- what moves with the athletes ---------------- */
 .h-live { position: absolute; inset: 0; opacity: 0; }
@@ -581,7 +582,7 @@
   left: auto;
   right: var(--er);
   bottom: auto;
-  top: calc(var(--et) + var(--tap) + 0.5rem);
+  top: calc(var(--et) + 2 * var(--tap) + 1.25rem);
   transform: none;
 }
 
@@ -618,6 +619,8 @@
 .h-seven > svg { width: 100%; height: auto; }
 .h-seven-num { font-size: 1.28px; font-weight: 800; font-stretch: 62%; text-anchor: middle; }
 .h-seven-name { font-size: 1.16px; font-weight: 750; font-stretch: 66%; text-anchor: middle; fill: var(--line); stroke: var(--floor); stroke-width: 0.34px; paint-order: stroke; }
+
+.h-seven-name.is-ink { fill: var(--ink); stroke: none; }
 
 .h-skip {
   position: absolute;
@@ -658,43 +661,92 @@
 .h-to > .k-btn { justify-self: start; }
 
 /* ---------------- pause, half-time, end ---------------- */
-.h-sheet {
+.h-root .h-sheet {
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 5;
   display: grid;
   grid-template: 'head foot' auto 'tabs tabs' auto 'body body' minmax(0, 1fr) / minmax(0, 1fr) auto;
-  gap: 0.75rem 1.5rem;
   width: min(100%, 84rem);
-  padding: var(--pad-t) var(--pad-r) var(--pad-b) var(--pad-l);
-  border-radius: 0 0 var(--arc) 0;
+  background: none;
+  pointer-events: none;
   touch-action: auto;
-  user-select: none;
-  -webkit-user-select: none;
   animation: h-sheet var(--t3) var(--ease) both;
 }
-.h-sheet.is-narrow { width: min(100%, 40rem); }
+.h-sheet > * { background: var(--bg); pointer-events: auto; }
 @keyframes h-sheet {
   from { transform: translateX(-2.5rem); opacity: 0; }
 }
-.h-sheet-head { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; min-width: 0; }
+.h-sheet-head { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; min-width: 0; padding: var(--pad-t) 1.5rem 0.75rem var(--pad-l); }
 .h-sheet-when { display: flex; flex-wrap: wrap; gap: 0.125rem 0.75rem; }
 .h-sheet-note { display: flex; align-items: center; gap: 0.5rem; color: var(--warn); }
-.h-sheet-foot { grid-area: foot; display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; }
-.h-sheet-tabs { grid-area: tabs; }
-.h-sheet-body { grid-area: body; min-height: 0; min-width: 0; margin: 0 -0.5rem; padding: 0.25rem 0.5rem 1rem; }
-.h-sheet-body[data-tab='team'] { padding-bottom: 0; }
+.h-sheet-foot { grid-area: foot; display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; padding: var(--pad-t) var(--pad-r) 0.75rem 0; }
+.h-sheet-tabs { grid-area: tabs; min-width: 0; padding: 0 var(--pad-r) 0 var(--pad-l); }
+.h-sheet-body {
+  grid-area: body;
+  align-self: start;
+  min-width: 0;
+  max-height: 100%;
+  padding: 1.25rem var(--pad-r) var(--pad-b) var(--pad-l);
+  border-radius: 0 0 var(--arc) 0;
+}
+/* the board draws itself in the height it receives */
+[data-tab='team'] > .h-sheet-body { height: min(100%, 40rem); }
+[data-tab='image'] > .h-sheet-body,
+[data-tab='sound'] > .h-sheet-body { justify-self: start; width: min(100%, 38rem); }
 
-.h-sl { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-.h-sl-team { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.h-sl { display: flex; align-items: center; gap: 0.75rem; }
+.h-sl-team { display: flex; align-items: center; gap: 0.5rem; }
 .h-sl-team--1 { flex-direction: row-reverse; }
 .h-sl-team b { font-size: 1.625rem; }
 .h-sl strong { display: flex; align-items: center; gap: 0.625rem; font-size: 2.5rem; }
 .h-sl strong i { width: 0.75rem; height: 0.1875rem; background: var(--area); }
-.h-sl--big { gap: 1.25rem; }
-.h-sl--big .h-sl-team b { font-size: 2.125rem; }
-.h-sl--big strong { font-size: clamp(4rem, 2.5rem + 4vw, 6.5rem); gap: 1rem; }
-.h-sl--big strong i { width: 1.25rem; height: 0.3125rem; }
+
+/* the whole screen, once the players have left the court */
+.h-root .h-sheet--big {
+  grid-template: 'head head' auto 'tabs foot' auto 'body body' minmax(0, 1fr) / minmax(0, 1fr) auto;
+  width: 100%;
+  background: var(--bg);
+  pointer-events: auto;
+}
+.h-sheet--big > .h-sheet-head { display: block; padding: 0; }
+.h-sheet--big > .h-sheet-tabs { padding-top: 0.5rem; padding-right: 2rem; }
+.h-sheet--big > .h-sheet-foot { padding: 0.75rem var(--pad-r) 0 0; }
+.h-sheet--big > .h-sheet-body { padding-top: 1.5rem; border-radius: 0; }
+
+.h-hero {
+  --hero: min(17rem, 30vh, 41vw);
+  --m: calc(var(--hero) / 7.2); /* one metre */
+  --crest: calc(var(--m) * 1.95);
+  position: relative;
+  height: var(--hero);
+  overflow: hidden;
+}
+.h-hero > svg { position: absolute; left: 50%; top: 0; width: calc(var(--m) * 36); height: 100%; margin-left: calc(var(--m) * -18); }
+.h-hero-when { position: absolute; left: var(--pad-l); top: var(--pad-t); display: grid; gap: 0.375rem; max-width: calc(50% - var(--m) * 10.6 - var(--pad-l)); }
+.h-hero-score {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--m) * 0.95);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: calc(var(--m) * 0.55);
+  font-size: calc(var(--m) * 5.1);
+  line-height: 0.86;
+  color: var(--ink);
+}
+.h-hero-score span:first-child { text-align: right; }
+.h-hero-score i { width: calc(var(--m) * 0.8); height: calc(var(--m) * 0.2); background: var(--ink); }
+.h-hero-score .is-beaten { opacity: 0.5; }
+/* crest on the wing, between the 6 m line and the side line; name outside of the court */
+.h-hero-team { position: absolute; top: calc(var(--m) * 1.25); display: flex; align-items: center; gap: calc(var(--m) * 1.1); height: var(--crest); }
+.h-hero-team--0 { right: calc(50% + var(--m) * 7.7); flex-direction: row-reverse; text-align: right; }
+.h-hero-team--1 { left: calc(50% + var(--m) * 7.7); }
+.h-hero-team > b { width: calc(50vw - var(--m) * 10.9 - var(--pad-l)); font-size: clamp(1.25rem, 0.5rem + 1.7vw, 2.25rem); line-height: 0.98; text-wrap: balance; }
+.h-hero-team--0 { top: auto; bottom: calc(var(--m) * 1.9); }
+.h-hero-team--1 { top: auto; bottom: calc(var(--m) * 1.9); }
 
 .h-team-tab { display: flex; flex-direction: column; gap: 0.75rem; height: 100%; }
 .h-team-tab > .l-editor { flex: 1; }
@@ -717,20 +769,27 @@
 .h-aim text { font-size: 13px; font-weight: 700; font-stretch: 78%; }
 
 /* ---------------- statistics ---------------- */
-.h-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
-.h-legend span::before { content: ''; display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: 0.5rem; background: var(--series-a); }
-.h-legend .is-b::before { background: var(--series-b); }
+/* colour of a team in the drawings, next to its name */
+.h-key::before,
+th.h-key--b::after { content: ''; display: inline-block; width: 0.625rem; height: 0.625rem; margin-right: 0.5rem; background: var(--series-a); }
+.h-key--b::before { background: var(--series-b); }
+/* figures on the right: the mark is on the right too */
+th.h-key--b::before { display: none; }
+th.h-key--b::after { margin: 0 0 0 0.5rem; background: var(--series-b); }
 
-.h-story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem 2.5rem; }
-.h-best { display: grid; grid-template-columns: 10rem minmax(0, 1fr) auto; align-items: end; gap: 0 1.25rem; padding-right: 1.5rem; align-self: start; }
-.h-story > .h-best { grid-column: 1 / 2; }
-.h-story-chart { grid-column: 2 / 4; display: grid; gap: 0.5rem; }
+.h-story { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.5rem 2.5rem; }
+.h-story > .h-best { grid-column: span 2; }
+.h-story-chart { grid-column: span 4; display: grid; align-content: start; gap: 0.5rem; }
+.h-story > .h-three { grid-column: span 3; }
+.h-best { display: grid; grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr); align-items: end; gap: 0 1rem; align-self: start; min-height: 15rem; }
 .h-best > .k-portrait { align-self: end; }
-.h-best > div { padding: 1.25rem 0; display: grid; gap: 0.25rem; }
+.h-best > div { position: relative; align-self: stretch; display: grid; align-content: end; gap: 0.1875rem; padding: 1.25rem 1.5rem 1.25rem 0; }
+.h-best h2 { margin-top: 0.25rem; overflow-wrap: anywhere; }
+.h-best > div > :first-child { position: absolute; left: 0; top: 1.25rem; }
+.h-best .h-mark { position: absolute; right: 1.5rem; top: 1.25rem; }
 .h-mark { display: inline-grid; place-items: center; min-width: 2.75rem; height: 2.125rem; font-size: 1.375rem; color: var(--ink); background: var(--line); border-radius: var(--r) var(--r) 0.875rem 0.875rem; }
 .h-mark.is-high { background: var(--area); }
 .h-mark--big { min-width: 4.5rem; height: 3.75rem; font-size: 2.5rem; border-radius: var(--r) var(--r) 1.5rem 1.5rem; }
-.h-best > .h-mark { align-self: start; margin-top: 1.25rem; }
 .h-three ul { display: grid; gap: 0.375rem; margin-top: 0.625rem; }
 .h-three li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
 .h-three li > .h-back { height: 2.5rem; }
@@ -750,6 +809,8 @@
 .h-lead .is-area { fill: var(--serie); fill-opacity: 0.22; }
 .h-lead .is-line { fill: none; stroke: var(--serie); stroke-width: 2; stroke-linejoin: round; }
 .h-lead circle { fill: var(--serie); stroke: var(--well); stroke-width: 2; }
+.h-lead-side,
+.h-lead-peak { paint-order: stroke; stroke: var(--floor-low); stroke-width: 4px; stroke-linejoin: round; }
 .h-lead-side { fill: var(--fg-2); font-size: 12.5px; font-weight: 600; font-stretch: 86%; }
 .h-lead-peak, .h-lead-last { fill: var(--fg); font-size: 15px; font-weight: 750; font-stretch: 78%; }
 .h-lead-now path { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
@@ -776,26 +837,51 @@
 .h-zones svg { width: 100%; background: var(--well); }
 .h-zone { fill: var(--serie); }
 .h-zone-area { fill: var(--floor); }
-.h-zone-num { fill: var(--fg); font-size: 1.95px; font-weight: 800; font-stretch: 62%; text-anchor: middle; }
-.h-zone-name { fill: var(--fg-2); font-size: 1.02px; font-weight: 650; font-stretch: 80%; text-anchor: middle; }
+.h-zone-num { fill: var(--fg); font-size: 1.8px; font-weight: 800; font-stretch: 62%; text-anchor: middle; }
+.h-zone-num.is-small { font-size: 1.6px; }
+.h-zone-num.is-tiny { font-size: 1.2px; }
+.h-zone-name { fill: var(--fg-2); font-size: 0.95px; font-weight: 650; font-stretch: 80%; text-anchor: middle; }
 .h-zones p b { font-size: 1.25rem; }
-.h-players { display: grid; gap: 1rem; }
+.h-players { display: grid; gap: 1rem; max-width: 66rem; }
 .h-players .h-back { width: 2rem; height: 2rem; }
+
+/* ---------------- smaller windows ---------------- */
+/* a strip of picture on the right is too thin to show anything: the page takes the whole width */
+@media (max-width: 92rem) {
+  .h-root .h-sheet { width: 100%; }
+}
+@media (max-width: 1180px) {
+  .h-story > .h-best,
+  .h-story > .h-story-chart { grid-column: span 3; }
+}
 
 /* ---------------- phone held on its side ---------------- */
 @media (max-height: 480px) {
-  .h-root { --bar: 3.125rem; }
-  .h-sheet {
-    grid-template: 'tabs foot' auto 'head head' auto 'body body' minmax(0, 1fr) / minmax(0, 1fr) auto;
-    gap: 0.375rem 1rem;
-    padding: max(0.375rem, env(safe-area-inset-top)) max(0.875rem, env(safe-area-inset-right)) max(0.375rem, env(safe-area-inset-bottom)) max(0.875rem, env(safe-area-inset-left));
+  .h-root {
+    --bar: 3.125rem;
+    --pad-t: max(0.5rem, env(safe-area-inset-top, 0px));
+    --pad-b: max(0.625rem, env(safe-area-inset-bottom, 0px));
+    --pad-l: max(0.875rem, env(safe-area-inset-left, 0px));
+    --pad-r: max(0.875rem, env(safe-area-inset-right, 0px));
   }
-  .h-sheet:not(.h-sheet--big) .h-sheet-head { display: none; }
-  .h-sheet.is-narrow { width: min(100%, 34rem); }
-  .h-sl--big strong { font-size: 2.5rem; }
-  .h-sl--big .h-sl-team b { font-size: 1.375rem; }
+  /* every line counts: the tabs and the buttons share the first one */
+  .h-root .h-sheet { grid-template: 'tabs foot' auto 'head head' auto 'body body' minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .h-sheet > .h-sheet-tabs { padding: var(--pad-t) 1rem 0 var(--pad-l); }
+  .h-sheet > .h-sheet-foot { padding: var(--pad-t) var(--pad-r) 0 0; }
   .h-sheet-foot .k-btn--quiet .k-btn-text { display: none; }
+  .h-sheet:not(.h-sheet--big) > .h-sheet-head { display: none; }
+  .h-sheet > .h-sheet-body { padding-top: 0.625rem; }
+  .h-hero { --crest: 2.25rem; display: flex; align-items: center; gap: 0.75rem; height: 3.375rem; padding: 0 var(--pad-r) 0 var(--pad-l); }
+  .h-hero > svg { display: none; }
+  .h-hero > * { position: static; }
+  .h-hero-when { order: 4; margin-left: auto; max-width: none; justify-items: end; gap: 0; }
+  .h-hero-when h1 { font-size: 1.375rem; }
+  .h-hero-team { gap: 0.5rem; }
+  .h-hero-team > b { width: auto; font-size: 1.25rem; max-width: 11rem; }
+  .h-hero-score { display: flex; gap: 0.625rem; font-size: 2.75rem; color: var(--line); }
+  .h-hero-score i { width: 0.875rem; height: 0.1875rem; background: var(--area); }
   .h-story, .h-teams { gap: 1rem 1.5rem; }
+  .h-best { min-height: 12rem; }
   .h-seven { width: min(23rem, 44vw); }
   .h-seven header { padding: 0.375rem 0.75rem 0; }
   .h-to { grid-template-columns: auto 1fr; align-items: start; gap: 0.75rem 1.5rem; width: min(44rem, 100%); padding-block: 0.75rem; }
@@ -805,21 +891,38 @@
 
 /* ---------------- phone held upright ---------------- */
 @media (max-width: 720px) {
-  .h-sheet {
+  .h-root .h-sheet {
     grid-template: 'head' auto 'tabs' auto 'body' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr);
-    border-radius: 0;
+    width: 100%;
   }
+  .h-sheet > .h-sheet-head { padding-right: var(--pad-r); }
+  .h-sheet > .h-sheet-tabs { padding: 0 var(--pad-r) 0 var(--pad-l); }
+  .h-sheet > .h-sheet-body { place-self: stretch; height: auto; width: auto; border-radius: 0; }
+  .h-sheet > .h-sheet-foot { padding: 0.75rem var(--pad-r) var(--pad-b) var(--pad-l); }
   .h-sheet-foot > .k-btn { flex: 1 1 auto; }
-  .h-sl--big { width: 100%; justify-content: space-between; gap: 0.5rem; }
-  .h-sl--big .h-sl-team { flex-direction: column; align-items: center; text-align: center; flex: 1; gap: 0.25rem; }
-  .h-sl--big .h-sl-team b { max-width: 100%; font-size: 1.25rem; }
+  .h-sheet--big > .h-sheet-head { padding: env(safe-area-inset-top, 0px) 0 0; }
+  /* the goal area over the whole width, the crests in the two corners that it leaves free */
+  .h-hero { --hero: 41vw; --crest: 3rem; height: auto; min-height: calc(var(--hero) + 4rem); }
+  .h-hero > svg { height: var(--hero); }
+  .h-hero-team { top: calc(var(--hero) - 1.75rem); bottom: auto; height: auto; flex-direction: column; gap: 0.25rem; width: 29vw; }
+  .h-hero-team--0 { left: var(--pad-l); right: auto; align-items: flex-start; text-align: left; }
+  .h-hero-team--1 { left: auto; right: var(--pad-r); align-items: flex-end; text-align: right; }
+  .h-hero-team > b { width: 100%; font-size: 1.125rem; line-height: 1; }
+  .h-hero-when { left: 31vw; right: 31vw; top: calc(var(--hero) + 0.5rem); max-width: none; justify-items: center; text-align: center; }
+  .h-hero-when h1 { font-size: 1.75rem; }
   .h-story, .h-teams, .h-keys-tab, .h-aim-rule { grid-template-columns: minmax(0, 1fr); }
-  .h-story > .h-best, .h-story-chart { grid-column: auto; }
-  .h-best { grid-template-columns: 7rem minmax(0, 1fr) auto; }
+  .h-story > .h-best, .h-story > .h-story-chart, .h-story > .h-three { grid-column: auto; }
   .h-seven { left: 0; right: 0; bottom: 0; width: 100%; padding-bottom: calc(var(--eb) + 4rem); }
   .h-title { left: 0; right: 0; bottom: 0; max-width: none; padding-bottom: calc(var(--eb) + 5rem); }
-  .h-top { left: var(--el); top: calc(var(--et) + var(--bar) + 0.5rem); transform: none; align-items: flex-start; }
-  .h-tools { flex-direction: column-reverse; align-items: flex-end; }
+  /* the pause next to the score, the rest under it */
+  .h-tools { display: grid; grid-template: '. pause' 'tactic timeout' 'signal signal'; justify-items: end; }
+  .h-tool--pause { grid-area: pause; }
+  .h-tool--tactic { grid-area: tactic; }
+  .h-tool--timeout { grid-area: timeout; }
+  .h-signal { grid-area: signal; }
+  .h-ban { --tall: 5.25rem; }
+  .h-ban-text > span { white-space: normal; line-height: 1.2; }
+  .h-top { left: var(--el); right: var(--er); top: calc(var(--et) + var(--bar) + 5.75rem); transform: none; align-items: flex-start; }
   .h-gestures > div { grid-template-columns: 1fr; gap: 0.125rem; }
   .h-to-team { grid-template-columns: 1fr; }
 }

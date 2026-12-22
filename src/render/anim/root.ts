@@ -39,8 +39,11 @@ export class Root {
 
   reset() { this.fresh = true; }
 
-  /** returns true when the past must be forgotten (first image, player moved to another place) */
-  update(p: PlayerFrame, dt: number): boolean {
+  /**
+   * returns true when the past must be forgotten (first image, player moved to another place).
+   * `will` = 1 when he moves as he wants, 0 during an action that carries the whole body: his wishes then say nothing about his balance
+   */
+  update(p: PlayerFrame, dt: number, will = 1): boolean {
     let cut = this.fresh;
     if (!cut) {
       const dx = p.x - this.x, dz = p.z - this.z;
@@ -71,8 +74,9 @@ export class Root {
     this.vx[0] = p.vx; this.vx[1] = this.sx[1];
     this.vz[0] = p.vz; this.vz[1] = this.sz[1];
     this.speed = Math.hypot(p.vx, p.vz);
-    // what the player is about to do counts as much as what he does: he leans before his speed changes
-    let ax = 0.6 * this.vx[1] + 1.8 * (p.wx - p.vx), az = 0.6 * this.vz[1] + 1.8 * (p.wz - p.vz);
+    // what the player is about to do counts as much as what he does: he leans before his speed changes; nobody pushes in the air
+    const real = p.y > 0.015 ? 0 : 0.6, wish = p.y > 0.015 ? 0 : 1.8 * will;
+    let ax = real * this.vx[1] + wish * (p.wx - p.vx), az = real * this.vz[1] + wish * (p.wz - p.vz);
     const a = Math.hypot(ax, az);
     if (a > 9) { ax *= 9 / a; az *= 9 / a; }
     spring(this.ax, 0, ax, 13, dt);

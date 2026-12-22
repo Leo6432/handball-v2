@@ -6,6 +6,7 @@ import type { Database, MatchConfig, MatchEvent, PlayerInput } from '../../src/s
 import type { Env } from '../../src/net/env';
 import { NetError } from '../../src/net/errors';
 import { createNet } from '../../src/net/index';
+import type { MakeMatch } from '../../src/net/lobby';
 import { KIND } from '../../src/net/protocol';
 import { CodeTaken, NO_HANDLER } from '../../src/net/transport/types';
 import type { Transport, TransportHandler, TransportOpener } from '../../src/net/transport/types';
@@ -21,7 +22,10 @@ export class World {
   private jobs: { at: number; n: number; cb: () => void }[] = [];
   private count = 0;
 
-  constructor(readonly rng = new Rng(1)) {}
+  constructor(readonly rng = new Rng(1)) {
+    // seeds and numbers of the matches come from there: the same test always plays the same matches
+    Math.random = () => rng.next();
+  }
 
   at(time: number, cb: () => void): void {
     this.jobs.push({ at: time, n: this.count++, cb });
@@ -239,10 +243,13 @@ export class Device {
   loading = 300;
   private images = 0;
   readonly env: Env;
+  readonly db: Database;
 
-  constructor(readonly world: World, fake: FakeNet, readonly name: string, readonly db: Database = sampleDatabase(1), offset = Math.floor(world.rng.next() * 1e6)) {
-    this.env = world.env(offset);
-    this.net = createNet(db, { env: this.env, openers: { peer: fake.opener() } as Partial<Record<TransportKind, TransportOpener>>, engine: async () => (c: MatchConfig) => new StandInMatch(c) });
+  constructor(readonly world: World, fake: FakeNet, readonly name: string, o: { db?: Database; engine?: MakeMatch } = {}) {
+    this.env = world.env(Math.floor(world.rng.next() * 1e6));
+    this.db = o.db ?? sampleDatabase(1);
+    const engine = o.engine ?? ((c: MatchConfig) => new StandInMatch(c));
+    this.net = createNet(this.db, { env: this.env, openers: { peer: fake.opener() } as Partial<Record<TransportKind, TransportOpener>>, engine: async () => engine });
   }
 
   private watch(lobby: Lobby): Lobby {

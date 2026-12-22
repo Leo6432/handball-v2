@@ -1,19 +1,16 @@
 """Bases and key poses shared by the clips of the matches and of the bench: calm legs, easy run, claps, crossed arms, hands at rest."""
 import numpy as np
 
-import feet
 import layers as L
 import locomotion
 import oneshot as S
-import rig
-from rig import IDX
 
 from retarget import Motion
 
 # arms, x to the outside, attached to the chest (see layers.arm_keys)
-FIST_UP = dict(wrist=(0.25, 2.12, 0.14), pole=(1, 0.0, -0.1), fingers=(-0.05, 1, 0.12), palm=(-0.8, 0.0, 0.6))
-FIST_DOWN = dict(wrist=(0.34, 1.58, 0.29), pole=(0.8, -1, -0.3), fingers=(-0.05, 1, 0.12), palm=(-0.85, 0.0, -0.5))
-PASS = dict(wrist=(0.29, 1.86, 0.30), pole=(1, -0.8, 0.1), fingers=(-0.05, 1, 0.2), palm=(-0.9, 0.0, 0.1))
+FIST_UP = dict(wrist=(0.25, 2.12, 0.14), pole=(1, 0.0, -0.1), fingers=(-0.05, 1, 0.12), palm=(-0.68, 0.0, -0.73))
+FIST_DOWN = dict(wrist=(0.34, 1.58, 0.29), pole=(0.8, -1, -0.3), fingers=(-0.05, 1, 0.12), palm=(-0.95, 0.0, 0.2))
+PASS = dict(wrist=(0.29, 1.86, 0.30), pole=(1, -0.5, 0.1), fingers=(-0.05, 1, 0.2), palm=(-0.95, 0.0, 0.1))
 
 
 # arms crossed: right forearm in front, its hand under the left arm, the left hand on the right arm
@@ -27,8 +24,10 @@ def running(cycles=4):
     m = S.cycle(locomotion.jog_f(), cycles)
     return m, L.times(m)
 
+
 def upper(name, m, key, **meta):
     return S.finish(name, m, key, m.duration, upper=True, **meta)
+
 
 def standing(T, t0=1.6, forward=0.035):
     """legs and hips of a man who stands still"""
@@ -36,16 +35,19 @@ def standing(T, t0=1.6, forward=0.035):
     m.known = {s: [[0.0, m.duration]] for s in "lr"}
     return S.planted(S.centred(L.balance(m, forward)))
 
+
 def crouch(take, t0, T, **kw):
     m = S.piece(take, t0, t0 + T, face="mean", **kw)
     m.known = {s: [[0.0, m.duration]] for s in "lr"}
     return S.planted(m)
+
 
 def clap_pose(gap, y=1.42, z=0.40):
     """hands of a clap, `gap` metres between the wrists beyond the contact"""
     r = dict(wrist=(0.035 + gap * 0.62, y, z - 0.01), pole=(1, -0.9, -0.2), fingers=(-0.42, 0.72, 0.55), palm=(-0.92, -0.28, -0.12), limit=90)
     l = dict(wrist=(0.045 + gap * 0.38, y - 0.02, z), pole=(1, -0.9, -0.2), fingers=(-0.20, 0.55, 0.80), palm=(-0.9, 0.28, -0.05), limit=90)
     return {"r": r, "l": l}
+
 
 def rest_arms(m, poses, noise=0.006, seed=1):
     """hands that lie somewhere during a whole loop: poses {side: arguments of arm_pose}, always a little alive"""
@@ -60,6 +62,7 @@ def rest_arms(m, poses, noise=0.006, seed=1):
         if f is not None:
             m = L.orient_hand(m, s, f, p, hf, limit=lim)
     return m
+
 
 def crossed_arms(m, seed=4):
     """arms crossed on the chest during a whole motion"""

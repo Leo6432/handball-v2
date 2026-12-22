@@ -83,6 +83,7 @@ def eyes():
     n = len(V)
     p = Part("eyes", V, np.array(tri), np.array(uv), np.arange(n), _head_weights(n), D, 0)
     p.aux[:, 1] = np.r_[np.zeros(n1), np.ones(n - n1)]
+    p.aux[:, 3] = 255          # read by the far material: neither skin nor cloth
     # coarse levels: whole rings are dropped, so the iris stays round
     def coarse(rings, step):
         t = []
@@ -133,6 +134,9 @@ def mouth():
             code[ids] = 3
     p.aux[:n0, 1] = code[out[0][4]]
     p.aux[n0:, 1] = 4
+    p.aux[:, 3] = 255
+    # the back of the mouth is dark
+    p.aux[:, 0] = np.clip((V[:, 2] - .098) / .052, .06, 1) * 235
     p.lods = [T, np.zeros((0, 3), int), np.zeros((0, 3), int)]
     print("mouth", len(V), len(T), "codes", np.bincount(p.aux[:, 1]))
     return p

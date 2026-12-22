@@ -164,8 +164,7 @@ const FRAGMENT = /* glsl */ `
     light += uWash * 0.05;
     for (int i = 0; i < 4; i++) {
       vec4 s = uSpots[i];
-      if (s.w <= 0.0) continue;
-      float r = length(p - s.xy) / s.z;
+      float r = length(p - s.xy) / max(s.z, 0.01);
       light += uSpotColors[i] * s.w * (1.0 - smoothstep(0.72, 1.0, r)) * (0.75 + 0.25 * r) * mix(1.0, shade.r, 0.6);
     }
     vec3 color = albedo * light;

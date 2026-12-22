@@ -104,6 +104,9 @@ export class GuestLobby extends BaseLobby {
     this.close(null);
   }
 
+  /** no farewell: a page loaded again finds its seat with its key */
+  protected override vanish(): void { this.close('lost'); }
+
   /* ---- inside ---- */
 
   private me(): LobbyMember | undefined { return this.state.members.find((m) => m.id === this.state.you); }
@@ -166,6 +169,9 @@ export class GuestLobby extends BaseLobby {
   }
 
   private show(s: WireState): void {
+    const me = s.members.find((m) => m.i === this.state.you), w = this.wish;
+    // confirmed: from now on the host is right, whatever he says
+    if (me && (w.side === undefined || (w.side ?? -1) === me.s) && (w.ready === undefined || w.ready === me.r)) this.wish = { until: 0 };
     const mine = this.c.env.now() < this.wish.until ? this.wish : null;
     const members = s.members.map((m): LobbyMember => {
       const out: LobbyMember = {

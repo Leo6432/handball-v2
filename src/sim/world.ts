@@ -459,6 +459,8 @@ export interface AttackRecord {
   fast: boolean;
   /** last passes of this attack, newest last (slots) */
   chain: number[];
+  /** last attacker who had the ball in his hands: he is the one who loses it */
+  holder: number;
   /** slot of the last passer and World.time of his pass, for the assists */
   passer: number;
   passAt: number;
@@ -843,7 +845,7 @@ export const TUNING = {
     push: 0.5,
     /** radius covered by a hand with the forearm, by the trunk, m (without the ball) */
     handRadius: 0.1,
-    trunkRadius: 0.25,
+    trunkRadius: 0.21,
     /** share of the touched balls that he keeps: slow ball in front of him */
     hold: 0.42,
   },
@@ -897,8 +899,8 @@ export const TUNING = {
     passiveAfter: 27,
     /** distance of the opponents at a throw, m */
     distance: 3,
-    /** tolerance of the referees on steps and seconds */
-    stepsTolerance: 0.7,
+    /** tolerance of the referees: part of a fourth step, seconds with the ball */
+    stepsTolerance: 0.35,
     holdTolerance: 0.35,
   },
 };

@@ -322,6 +322,8 @@ function touchDefender(w: World, a: Athlete, f: Flight, dx: number, dz: number, 
   const T = TUNING.block, b = w.ball;
   const shoulder = a.y + heightOf(a) * 0.82;
   const away = dx * b.vx + dz * b.vz >= 0;
+  // the thrower brings his hand around a defender who touches him: only a throw straight into the body is stopped there
+  if (w.time - f.t0 < 0.09 && Math.abs(dx * b.vz - dz * b.vx) > T.trunk * Math.hypot(b.vx, b.vz)) return false;
   if (d < T.trunk + R && b.y < shoulder && !away) { blocked(w, a, f, 0.35); return true; }
   const top = armsTop(a);
   if (a.triedFlight === f.id || !away || b.y < shoulder || b.y > top + R * 0.6 || d > T.arms + R) return false;

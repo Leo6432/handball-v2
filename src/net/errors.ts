@@ -34,7 +34,6 @@ export const asNetError = (e: unknown, fallback: NetErrorCode): NetError => (e i
 /** sentences shown during the lobby and the match */
 export const SAY = {
   waitingFor: (names: string[]) => `En attente de ${list(names)}…`,
-  starting: 'Le match commence.',
   retrying: 'Connexion perdue. Nouvel essai en cours…',
   hostSilent: 'L’hôte ne répond plus. On attend son retour…',
   hostGone: `L’hôte a quitté la partie${N}: voici le score et les statistiques à cet instant.`,
@@ -44,7 +43,7 @@ export const SAY = {
   notReady: 'Tout le monde n’est pas encore prêt.',
   alone: `Il faut au moins deux joueurs${N}: donnez le code à un ami.`,
   nobodyPlays: 'Choisissez au moins un joueur pour une des deux équipes.',
-  matchStopped: 'Le match a été arrêté.',
+  matchStopped: `L’hôte a arrêté le match${N}: voici le score et les statistiques à cet instant.`,
 } as const;
 
 function list(names: string[]): string {

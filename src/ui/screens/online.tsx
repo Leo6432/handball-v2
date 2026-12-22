@@ -10,7 +10,7 @@ import { SAY } from '../../net/errors';
 import { Ball, Button, Confirm, Empty, Icon, RatingBadge, Select, TextField, Toggle, cx, navMode, uiSound, useNav, useNavMode } from '../kit';
 import { NB } from '../lib/format';
 import { dictated, spelled } from '../lib/dictate';
-import { connecting, copyCode, hostRoom, joinRoom, leaveRoom, lobby, lobbyState, lookForTransports, onlineTeam, onlineTeams, problem, shareCode, transports } from '../lobby';
+import { connecting, copyCode, hostRoom, joinRoom, leaveRoom, lobby, lobbyState, lookForTransports, onlineTeams, problem, shareCode, transports, withTeam } from '../lobby';
 import { useDb, useServices, useStore } from '../context';
 import { back, go, route } from '../router';
 import { Screen } from './frame';
@@ -81,6 +81,7 @@ function Entrance() {
       ) : (
         <div class="m-entrance">
           <TextField label="Votre nom" value={name} onChange={(v) => { store.name.value = v; }} maxLength={NAME_LENGTH} placeholder="Joueur" navKey="name" class="m-entrance-name" />
+          {problem.value && <p class="m-problem on-ink t-lead" role="alert"><Icon name="warning" size="1.75rem" />{problem.value}</p>}
           <section class="m-create on-area">
             <h2 class="t-title">Créer une partie</h2>
             <p class="t-lead">Choisissez les équipes, puis donnez le code à vos amis. De deux à quatre joueurs.</p>
@@ -91,7 +92,6 @@ function Entrance() {
             <CodeField value={code} onChange={setCode} onSubmit={join} />
             <Button kind="primary" size="l" navKey="join" autofocus={!!code} disabled={code.length < CODE_LENGTH || !!busy || !list} onPress={join}>{busy === 'join' ? 'Connexion…' : 'Rejoindre'}</Button>
           </section>
-          {problem.value && <p class="m-problem on-ink t-lead" role="alert"><Icon name="warning" size="1.75rem" />{problem.value}</p>}
           {list?.length === 1 && list[0] === 'local' && <p class="t-fine t-soft">Sans connexion, la partie n’est possible qu’entre deux onglets de ce navigateur.</p>}
         </div>
       )}
@@ -152,18 +152,7 @@ function Room({ state }: { state: LobbyState }) {
   const counting = state.countdown !== undefined;
   const mayChange = (side: Side) => !counting && state.phase === 'lobby' && (host || me?.side === side);
 
-  /** the host sends both teams so that the shirts never clash; a guest only sends his own */
-  const pick = (side: Side, id: string) => {
-    const choice = store.choice(id);
-    const other = setup.teams[1 - side];
-    const teams: OnlineSetup['teams'] = host
-      ? side === 0 ? onlineTeams(db, choice, other as TeamChoice) : onlineTeams(db, other as TeamChoice, choice)
-      : [...setup.teams];
-    if (!host) teams[side] = onlineTeam(choice, side ? 'away' : 'home');
-    // the other team keeps the line-up that its player sent
-    else { teams[1 - side] = { ...other, kit: teams[1 - side].kit }; }
-    room.setSetup({ teams });
-  };
+  const pick = (side: Side, id: string) => room.setSetup({ teams: withTeam(db, setup.teams, side, store.choice(id), host) });
 
   const half = (side: Side): ComponentChildren => {
     const team = setups?.[side].team;
@@ -174,6 +163,7 @@ function Room({ state }: { state: LobbyState }) {
         <div class="m-team-tools">
           {team && <RatingBadge value={Math.round(team.ratings.ovr)} />}
           {mayChange(side) && <Button kind="pick" size="s" icon="search" navKey={`pick-${side}`} onPress={() => setPicking(side)}>Changer d’équipe</Button>}
+          {me?.side === side && mayChange(side) && <Button kind="pick" size="s" icon="users" navKey="lineup" onPress={() => go('lineup', { online: '1', side: String(side) })}>Composition</Button>}
           {me?.side !== side && !counting && state.phase === 'lobby' && <Button kind="pick" size="s" icon="plus" navKey={`side-${side}`} sound="whoosh" onPress={() => room.setSide(side)}>Jouer ici</Button>}
         </div>
         <ul class="m-members">
@@ -223,7 +213,6 @@ function Room({ state }: { state: LobbyState }) {
             </dl>
           )}
         </div>
-        <Button kind="quiet" size="s" icon="users" navKey="lineup" class="m-room-lineup" onPress={() => go('lineup', { online: '1', side: String(me?.side ?? 0) })}>Composition de mon équipe</Button>
       </div>
       {picking !== null && <TeamPicker title={picking ? 'Équipe à l’extérieur' : 'Équipe à domicile'} value={setup.teams[picking].id} except={setup.teams[1 - picking].id} onPick={(id) => pick(picking, id)} onClose={() => setPicking(null)} />}
       {leaving && <Confirm title="Quitter la partie en ligne ?" text={host ? 'La partie sera fermée pour tout le monde.' : 'Vous pourrez revenir avec le même code tant que l’hôte est là.'} yes="Quitter" no="Rester" onNo={() => setLeaving(false)} onYes={() => { setLeaving(false); leaveRoom(); back(); }} />}

@@ -82,6 +82,9 @@ const CATCH_UP = 0.25;
 const KEEP_EVENTS = 400;
 const PEOPLE_EVERY = 2500, HOLD_EVERY = 200;
 
+const newGuest = (s: HostSeat, now: number, ack: number): Guest => ({
+  ...s, linked: true, loaded: false, quit: false, away: false, here: true, since: now, inputs: new InputBuffer(), ack, heard: now, sent: 0, ping: 0, skip: false, orderAt: -Infinity,
+});
 const isLoading = (g: Guest) => g.controller >= 0 && g.linked && !g.quit && !g.loaded;
 
 export class HostSession implements Session {
@@ -143,10 +146,7 @@ export class HostSession implements Session {
     this.localControllers = o.you >= 0 ? [o.config.controllers[o.you].id] : [];
     this.active = o.config.controllers.map((_, i) => i);
     this.clock = o.env.now();
-    this.guests = o.seats.map((s) => ({
-      ...s, linked: true, loaded: false, quit: false, away: false, here: true, since: this.clock, inputs: new InputBuffer(), ack: 0, heard: this.clock, sent: 0,
-      ping: 0, skip: false, orderAt: -Infinity,
-    }));
+    this.guests = o.seats.map((s) => newGuest(s, this.clock, 0));
     this.net = {
       ping: 0, quality: 'good', notice: '', cut: false, people: o.config.controllers.map((c) => ({ name: c.name, side: c.side, here: true, ping: 0 })),
     };
@@ -185,7 +185,8 @@ export class HostSession implements Session {
     if (this.closed) return;
     const now = this.o.env.now();
     if (now - this.lastUpdate < NO_IMAGE) return;
-    this.local = NO_INPUT;
+    // a slow device keeps its stick between two images, a hidden page lets go of it
+    if (now - this.lastUpdate > 3 * NO_IMAGE) this.local = NO_INPUT;
     this.check(now);
     if (!this.running) return;
     this.late += clamp((now - this.clock) / 1000, 0, CATCH_UP);
@@ -209,7 +210,7 @@ export class HostSession implements Session {
   private step(): void {
     this.history.shift();
     this.history.push(this.local);
-    const inputs = this.active.map((c) => (c === this.o.you ? this.history[3 - this.handicap] : this.guestOf(c)!.inputs.take()));
+    const inputs = this.active.map((c) => (c === this.o.you ? this.history[3 - this.handicap] : this.guestOf(c)?.inputs.take() ?? NO_INPUT));
     this.match.step(inputs);
     [this.before, this.now] = [this.now, this.before];
     this.publish();
@@ -421,7 +422,18 @@ export class HostSession implements Session {
     return Math.max(g.ack, this.logFirst);
   }
 
-  /** after rejoin() and the message of the start: everything that he missed */
+  /** somebody who came into the room after the start: he watches. Same answer as rejoin(). */
+  watch(seat: number, name: string): number | null {
+    if (this.closed) return null;
+    // whoever had this number before has left the room for good
+    const old = this.guests.findIndex((g) => g.seat === seat);
+    if (old >= 0) this.guests.splice(old, 1);
+    this.guests.push(newGuest({ seat, name, controller: -1 }, this.o.env.now(), this.logFirst + this.log.length));
+    this.seat();
+    return this.logFirst + this.log.length;
+  }
+
+  /** after rejoin() or watch(), and the message of the start: everything that he missed */
   refresh(seat: number): void {
     const { stats, result } = this.match;
     const data = this.statsCodec.encode(this.o.id, this.now.tick, this.statsCodec.nothing(), this.statsSent, stats.timeline);

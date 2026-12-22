@@ -14,9 +14,17 @@ import { Home } from './screens/home';
 import { LineupScreen } from './screens/lineup';
 import { LoadingScreen } from './screens/loading';
 import { MatchScreen } from './screens/match';
+import { OnlineScreen } from './screens/online';
 import { PeopleScreen } from './screens/people';
+import { PlayerScreen } from './screens/player';
+import { PracticeScreen } from './screens/practice';
+import { SquadsScreen } from './screens/squads';
+import { TeamScreen } from './screens/team';
 
-const SCREENS: Partial<Record<ScreenName, ComponentType>> = { home: Home, match: MatchScreen, lineup: LineupScreen, people: PeopleScreen };
+const SCREENS: Partial<Record<ScreenName, ComponentType>> = {
+  home: Home, match: () => <MatchScreen />, lineup: LineupScreen, people: PeopleScreen, online: OnlineScreen, practice: PracticeScreen,
+  squads: SquadsScreen, team: TeamScreen, player: PlayerScreen,
+};
 
 function App({ menus }: { menus: Menus }) {
   const r = route.value;

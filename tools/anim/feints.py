@@ -54,6 +54,10 @@ def cut(d, root):
     return dict(l=[[f(4.2), f(13)], [f(20.4), dur]], r=[[0, f(4)], [f(13), f(20)]])
 
 
+def mix(a, b, k):
+    return np.array(a) * (1 - k) + np.array(b) * k
+
+
 def swap(c):
     return dict(l=c["r"], r=c["l"])
 
@@ -67,9 +71,12 @@ def feint_r():
     contacts = cut(d, root)
     # path of the ball in the frame of the chest: out to the left, close to the body under the chest, then out to the right
     ball = [(0, -0.10, -0.33, 0.33), (f(2.5), 0.10, -0.26, 0.40), (f(4.8), 0.27, -0.25, 0.42), (key, 0.25, -0.28, 0.40), (f(8), 0.04, -0.40, 0.31), (f(9.5), -0.14, -0.42, 0.28), (f(11.5), -0.30, -0.36, 0.26), (f(14), -0.32, -0.32, 0.27), (end, -0.26, -0.31, 0.30), (dur, -0.20, -0.29, 0.33)]
-    d.set_arm("r", [(t, H(ball=(x, y, z), palm=(0.86 - 0.3 * (x > 0.1), -0.25, 0.35), fingers=(0.25, 0.25, 0.92), pole=(-0.8, -0.8, -0.4))) for t, x, y, z in ball])
+    # the hand of the far side holds the ball from the front, the other one from the side
+    far = lambda x: np.clip(x / 0.25, 0, 1)
+    d.set_arm("r", [(t, H(ball=(x, y, z), palm=mix((0.86, -0.25, 0.35), (0.55, 0.25, -0.45), far(x)), fingers=mix((0.25, 0.25, 0.92), (0.8, 0.2, 0.55), far(x)), pole=(-0.8, -0.8, -0.4))) for t, x, y, z in ball])
     d.set_arm("l", [(0, A(38, 44, -6, 90, 10)), (f(11), A(48, 52, 0, 92, 10)), (f(13), A(62, 40, 4, 78, 15)), (f(16), A(52, 14, 6, 80, 10)), (f(20), A(36, -4, 4, 88, 5)), (dur, A(32, 10, 4, 88, 5))])
-    d.hold_ball("l", d.ball_in("r"), (-0.92, 0.1, 0.1), (-0.15, 0.35, 0.9), w=window(d.t, 0, f(8), 0.02, 0.10), pole=(0.85, -0.7, -0.3))
+    k = far(np.interp(d.t, [b[0] for b in ball], [b[1] for b in ball]))[:, None]
+    d.hold_ball("l", d.ball_in("r"), au.qrot(d.chest, mix((-0.45, 0.4, -0.65), (-0.92, 0.1, 0.1), k)), au.qrot(d.chest, mix((-0.85, 0.15, 0.4), (-0.15, 0.35, 0.9), k)), w=window(d.t, 0, f(8), 0.02, 0.10), pole=(0.85, -0.7, -0.3))
     return finish("feint_r", d, key=key, end=end, root=root, contacts=contacts, ball=[[0, "r"]], grip=[[0, "ball", "ball"], [f(11), "ball", "relaxed"]], source="authored", views=(0, 90, 180))
 
 
@@ -164,10 +171,10 @@ def feint_shot():
     d.set_arm("r", [(0, A(86, -20, 76, 98, 0, -12)), (f(2.5), A(100, -35, 104, 93, 0, -24)), (f(4.7), A(102, -33, 122, 95, 0, -30)), (f(6), A(103, -12, 128, 88, 2, -30)), (key, A(100, 8, 108, 80, 5, -20)), (f(8), A(96, 14, 94, 84, 6, -14)),
                     (f(9.5), A(86, 24, 82, 100, 8, -10)), (f(11.5), H(ball=(-0.20, -0.10, 0.36), palm=(0.7, -0.15, 0.6), fingers=(0.1, 0.8, 0.5), pole=(-0.8, -0.8, -0.3))), (end, H(ball=(-0.15, -0.26, 0.335), palm=(0.72, -0.3, 0.4), fingers=(0.25, 0.45, 0.85), pole=(-0.75, -0.85, -0.4))), (dur, H(ball=(-0.17, -0.28, 0.33), palm=(0.68, -0.4, 0.42), fingers=(0.26, 0.42, 0.9), pole=(-0.7, -0.9, -0.45)))])
     d.set_arm("l", [(0, A(72, 62, 20, 48, 28)), (f(3), A(88, 58, 26, 28, 40)), (f(5.5), A(68, 42, 14, 62, 20)), (key, A(48, 30, 8, 84, 12)), (f(10), A(42, 44, 2, 88, 10)), (dur, A(34, 40, 0, 90, 5))])
-    d.hold_ball("l", d.ball_in("r"), (-0.8, 0.0, 0.5), (-0.15, 0.7, 0.6), w=window(d.t, f(12), f(18), 0.08, 0.08), pole=(0.85, -0.7, -0.2))
+    d.hold_ball("l", d.ball_in("r"), (-0.4, 0.45, -0.7), (-0.85, 0.15, 0.4), w=window(d.t, f(12), f(18), 0.08, 0.08), pole=(0.85, -0.7, -0.2))
     d.set_leg("l", [(0, F(0.16, 0.26, 4, knee=6)), (dur, F(0.16, 0.26, 4, knee=6))])
     d.set_leg("r", [(0, F(-0.16, -0.08, -28, knee=8)), (f(5), F(-0.16, -0.08, -24, pitch=10, knee=6)), (f(8), F(-0.16, -0.08, -14, pitch=24, knee=2)), (end, F(-0.16, -0.08, -14, pitch=6, knee=6)), (dur, F(-0.16, -0.08, -14, knee=6))])
-    d.floor()
+    d.plant("l", 0, dur, x=0.16, z=0.26, flat=(0, dur)).plant("r", 0, dur, x=-0.16, z=-0.08).floor()
     return finish("feint_shot", d, key=key, end=end, contacts={"l": [[0, dur]], "r": [[0, dur]]}, ball=[[0, "r"]], upper=True, grip=[[0, "ball", "relaxed"], [f(12), "ball", "ball"], [f(18), "ball", "relaxed"]], source="authored", views=(90, 0, 270))
 
 

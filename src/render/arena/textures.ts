@@ -36,7 +36,7 @@ export function fitText(g: CanvasRenderingContext2D, text: string, x: number, y:
   if (w > width) { size *= width / w; set(); }
   // capitals are centred on their own height, not on the line of the font
   const m = g.measureText(text);
-  g.fillText(text, x + (spacing * size) / 2, y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2 - 0 * size);
+  g.fillText(text, x + (spacing * size) / 2, y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   if (spacing && 'letterSpacing' in g) spaced.letterSpacing = '0px';
   return Math.min(w, width);
 }

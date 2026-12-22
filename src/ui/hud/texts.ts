@@ -75,7 +75,7 @@ export function sanctionReason(type: SanctionType, o: { data?: unknown; victim?:
   const on = o.victim ? ` sur ${o.victim}` : '';
   if (typeof o.data === 'string' && o.data) {
     const known = REASONS[o.data];
-    return known ? `${known}${o.victim && AGAINST.has(o.data) ? on : ''}` : o.data;
+    return known ? `${known}${AGAINST.has(o.data) ? on : ''}` : o.data[0].toUpperCase() + o.data.slice(1);
   }
   const s = o.severity ?? 0;
   if (type === 'red' || s >= 0.85) return `Faute dangereuse${on}`;

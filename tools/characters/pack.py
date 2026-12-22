@@ -157,7 +157,7 @@ def skin_attributes(p):
         np.add.at(c, e[:, 0], 1); np.add.at(c, e[:, 1], 1)
         thin = s / c
     region = p.extra["region"]
-    aux = np.column_stack([u8(ao * 255), finger_code(p), u8(thin * 255), region * 20]).astype(np.uint8)
+    aux = np.column_stack([u8(ao * 255), finger_code(p), u8(thin * 255), 128 + region * 20]).astype(np.uint8)
     kit = np.column_stack([P, np.maximum(p.extra["arm"], 0)])
     return aux, kit
 
@@ -288,6 +288,41 @@ def write_part(w, p, T_levels, aux, kit, names, J0, Jm, extra=None):
     return h, order, mp
 
 
+def skin_means():
+    """mean colours (linear light) of the bare skin of the face in both textures: the runtime divides by them and multiplies by the wanted tone"""
+    z = np.load(geom.work("skin_maps.npz"))
+    m = z["valid"] & (z["region"] == HEAD) & (z["scalp"] < -.012) & (z["lips"] < .05)
+    out = {}
+    for k, n in (("light", "meanLight"), ("dark", "meanDark")):
+        c = z[k][m]
+        lin = np.where(c <= .04045, c / 12.92, ((np.maximum(c, 0) + .055) / 1.055) ** 2.4)
+        out[n] = [round(float(v), 5) for v in np.median(lin, axis=0)]
+    print("mean skin", out)
+    return out
+
+
+def volume_table(ref, body):
+    """litres of the naked body as a second degree polynomial of the weights of the body morphs: gives the weight of an athlete without
+    building him. v = base + sum(lin[i] w[i]) + sum(quad[i][j] w[i] w[j], i <= j)"""
+    T, _ = geom.triangles(morphs.body_faces())
+    d = morphs.deltas()
+
+    def vol(V):
+        a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
+        return float((np.cross(a, b) * c).sum() / 6 * 1000)
+    v0 = vol(ref)
+    plus = [vol(ref + d[k]) - v0 for k in body]
+    minus = [vol(ref - d[k]) - v0 for k in body]
+    lin = [(p - m) / 2 for p, m in zip(plus, minus)]
+    quad = {}
+    for i in range(len(body)):
+        quad[i, i] = (plus[i] + minus[i]) / 2
+        for j in range(i + 1, len(body)):
+            quad[i, j] = vol(ref + d[body[i]] + d[body[j]]) - v0 - plus[i] - plus[j]
+    print("volume of the reference body", round(v0, 2), "litres")
+    return {"base": round(v0, 3), "lin": [round(x, 3) for x in lin], "quad": [[i, j, round(q, 3)] for (i, j), q in quad.items() if abs(q) > .02]}
+
+
 def mesh():
     os.makedirs(OUT, exist_ok=True)
     w = Writer()
@@ -302,6 +337,7 @@ def mesh():
         jd[k, :, :3], jd[k, :, 3:] = a - J0, b - E0
     head = {"version": 1, "height": morphs.HEIGHT, "quant": Q, "kitQuant": KIT, "bones": weights.SKIN, "morphs": names, "bodyMorphs": len(body), "faceMorphs": len(face),
             "expressions": list(expr), "typical": morphs.TYPICAL}
+    head["volume"] = volume_table(ref, body)
     used = [k for k in range(len(names)) if np.abs(jd[k]).max() > 2e-5]
     head["jointMorphs"] = used
     head["rest"] = w.add(np.hstack([J0, E0]), np.float32)
@@ -315,7 +351,7 @@ def mesh():
     h, order, mp = write_part(w, skin, lv, aux, kit, names, J0, Jm, {"push": (np.column_stack([skin.extra["push_s"], skin.extra["push_l"]]) * 30, np.uint8)})
     h["regions"] = [[[int(r), int((x == r).sum())] for r in range(6) if (x == r).any()] for x in reg]
     parts["skin"] = h
-    head["skin"] = {"headBox": [round(float(v), 2) for v in skin.extra["head_box"]]}
+    head["skin"] = {"headBox": [round(float(v), 2) for v in skin.extra["head_box"]], **skin_means()}
     f = load("face")
     for n in ("eyes", "mouth"):
         p = f[n]
@@ -374,14 +410,14 @@ def slope(height, strength):
 def textures():
     os.makedirs(OUT, exist_ok=True)
     z = np.load(geom.work("skin_maps.npz"))
-    save("skin_light", z["light"], 84)
-    save("skin_dark", z["dark"], 84)
+    save("skin_light", z["light"], 93)
+    save("skin_dark", z["dark"], 93)
     lips, flush = half(z["lips"]), half(z["flush"])
     planes("skin_masks", [half(z["scalp"]) / .08 + .5, half(z["beard"]) / .05 + .5, flush, lips], 90)
     rel = half(z["relief"])
     nx, ny = slope(gaussian_filter(z["relief"], .6), .9)
     cavity = np.clip(.5 + gaussian_filter(rel, .6) * .5, 0, 1)
-    planes("skin_relief", [half(nx) * .5 + .5, half(ny) * .5 + .5, cavity, np.zeros_like(cavity) + .5], 84)
+    planes("skin_relief", [half(nx) * .5 + .5, half(ny) * .5 + .5, cavity, np.zeros_like(cavity) + .5], 92)
     f = np.load(geom.work("face_tiles.npz"))
     m = f["masks"]
     tiles = [np.asarray(Image.fromarray(u8(x * 255)).resize((256, 96), Image.LANCZOS)) / 255 for x in m]
@@ -395,7 +431,7 @@ def textures():
         shoe[max(0, y - 3):y + q + 3, max(0, x - 3):x + q + 3] = True
         a = np.where(shoe, c[..., 0], c[..., 0] * .5 + .5)
         b = np.where(shoe, c[..., 1], c[..., 1] * .5 + .5)
-        planes(f"cloth_{kind.lower()}", [a, b, c[..., 2], np.where(shoe, c[..., 3], 0)], 88)
+        planes(f"cloth_{kind.lower()}", [a, b, c[..., 2], np.where(shoe, c[..., 3], 0)], 92)
 
 
 if __name__ == "__main__":

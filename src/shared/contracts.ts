@@ -162,6 +162,8 @@ export interface CharacterSpec {
   num: number;
   role: 'player' | 'keeper' | 'referee' | 'coach';
   captain?: boolean;
+  /** abbreviation of the team (2 to 4 letters) for the small round badge on the chest; no badge when missing */
+  monogram?: string;
 }
 
 

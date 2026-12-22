@@ -6,10 +6,10 @@
  */
 import { ACTIONS, Act, SaveVar, isDown } from '../../shared/actions';
 import type { PlayerFrame } from '../../shared/types';
-import { B, NB, Pose } from './pose';
+import { B, Body, HAND, NB, Pose } from './pose';
 import type { RigData } from './pose';
 import type { Clip, ClipLibrary } from './clips';
-import { copy4, identity, qInvMul, qMul, qMulInv, qNlerp, qPow, qSlerp, ramp } from './quat';
+import { copy4, identity, qInvMul, qMul, qMulInv, qNlerp, qPow, qSlerp, ramp, vec } from './quat';
 import type { Root } from './root';
 
 const HANDED: Partial<Record<Act, string[]>> = {
@@ -75,14 +75,27 @@ export class ActionLayer {
   legs = 1;
   /** the key instant is behind */
   keyed = false;
-  /** airborne since the start of the action, and landed again */
+  /** airborne since the start of the action */
   private flown = false;
-  private landed = false;
+  /** action time at which the feet leave the floor, -1 = no jump */
+  private liftAt = -1;
+  /** the simulation does not make the jump of the clip (block with the feet on the floor) */
+  grounded = false;
   readonly pose = new Pose();
+  /** way that the clip still gives to each palm and to each foot before the key: [left, right], frame of the player */
+  readonly palmLead = vec(6);
+  readonly footLead = vec(6);
+  /** palms of the clip at its key: [left, right] */
+  readonly palmKey = vec(6);
+  private readonly footKey = vec(6);
+  private readonly probe: Body;
 
-  constructor(private readonly lib: ClipLibrary, private readonly rig: RigData) {}
+  constructor(private readonly lib: ClipLibrary, private readonly rig: RigData) { this.probe = new Body(rig); }
 
   get active() { return this.clip !== null; }
+
+  /** the flight of this action is still to come */
+  get takesOff() { return this.liftAt > 0 && !this.flown && !this.grounded; }
 
   stop() { this.act = Act.None; this.clip = null; }
 
@@ -99,16 +112,33 @@ export class ActionLayer {
     if (!clip) return;
     this.upper = !!ACTIONS[p.act]?.upper || this.lib.isUpper(clip);
     this.keyed = p.actT >= p.actKey;
-    this.flown = root.air; this.landed = false;
+    this.flown = root.air;
+    // the whole jump is stretched by the same factor; the duration keeps it, the key may move
+    const d = ACTIONS[p.act];
+    this.liftAt = d.up !== undefined && clip.up > 0 && !root.air ? (d.up * p.actDur) / d.dur : -1;
+    this.grounded = false;
+    this.sample(clip.key);
+    this.palms(this.palmKey); this.footKey.set(this.pose.foot);
     const key = Math.max(0.02, p.actKey), first = clip.key / key;
     this.time = 0; this.rate = first;
     if (p.actT > 0) {
       // the action was already running: same warp, from its beginning
-      if (p.actT <= key) this.follow(p.actT, key, clip.key, this.slopeAtKey(p));
+      if (p.actT <= key) this.toKeyInstant(p, 0, p.actT);
       else { this.time = clip.key; this.rate = this.slopeAtKey(p); this.follow(p.actT - key, p.actDur - key, clip.end - clip.key, this.slopeAtEnd(p)); }
     }
     this.pelvis = this.legs = this.upper ? 0 : 1;
     this.shares(p, root, 1e3);
+  }
+
+  /** `h` more seconds towards the lift-off if there is one before the key, then towards the key */
+  private toKeyInstant(p: PlayerFrame, t: number, h: number) {
+    const clip = this.clip!, lift = this.liftAt, key = Math.max(0.02, p.actKey);
+    if (lift > t && lift < key && clip.up < clip.key && !this.flown) {
+      const step = Math.min(h, lift - t), a = Math.max(0.01, clip.up - this.time) / (lift - t), b = (clip.key - clip.up) / (key - lift);
+      this.follow(step, lift - t, clip.up - this.time, (2 * a * b) / (a + b));
+      t += step; h -= step;
+    }
+    if (h > 0) this.follow(h, key - t, clip.key - this.time, this.slopeAtKey(p));
   }
 
   private slopeAtKey(p: PlayerFrame) {
@@ -144,11 +174,11 @@ export class ActionLayer {
     let t = this.actT, h = p.actT - t;
     this.actT = p.actT;
     if (root.air) this.flown = true;
-    else if (this.flown) this.landed = true;
+    this.grounded = this.liftAt > 0 && !this.flown && p.actT > this.liftAt + 0.05 && this.time < clip.down;
     if (h > 0) {
       if (t < p.actKey) {
         const step = Math.min(h, p.actKey - t);
-        this.follow(step, p.actKey - t, clip.key - this.time, this.slopeAtKey(p));
+        this.toKeyInstant(p, t, step);
         if (step >= p.actKey - t - 1e-9) this.time = Math.max(this.time, clip.key);
         t += step; h -= step;
       }
@@ -185,12 +215,26 @@ export class ActionLayer {
     if (pelvis === 1 && this.pelvis > 0.9995) this.pelvis = 1;
   }
 
-  /** seconds left before the key instant (negative after it) */
-  toKey(p: PlayerFrame) { return p.actKey - p.actT; }
-
   sample(at = this.time) {
     this.clip!.sample(this.pose, at, this.mirror);
     this.pose.toRig(this.rig);
+  }
+
+  /** what is left to do before the key, for the hands and the feet that have an appointment */
+  leads() {
+    const { palmLead, footLead, palmKey, footKey, pose } = this;
+    if (this.keyed) { palmLead.fill(0); footLead.fill(0); return; }
+    this.palms(palmLead);
+    for (let i = 0; i < 6; i++) { palmLead[i] = palmKey[i] - palmLead[i]; footLead[i] = footKey[i] - pose.foot[i]; }
+  }
+
+  /** centres of a ball held in each hand of the clip, from the pelvis when only the upper body is used */
+  private palms(out: Float64Array) {
+    const { probe, pose, rig } = this;
+    if (this.upper) probe.p.fill(0, 0, 3); else for (let k = 0; k < 3; k++) probe.p[k] = pose.p[k];
+    copy4(probe.w, 0, pose.q, 0);
+    probe.forward(pose.q, 1, B.handR);
+    for (let h = 0; h < 2; h++) probe.point(out, h * 3, HAND[h], rig.palm, h * 3);
   }
 }
 

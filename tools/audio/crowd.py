@@ -19,6 +19,10 @@ AROUND, NEAR = (0.34, 0.30, 0.18, 0.18), (1, 0, 0.1, 0.1)
 PLANES = {'far': (1.0, 7.0, AROUND, 1.6, 1.0, -11.0), 'mid': (0.10, 4.5, (0.8, 0, 0.15, 0.15), 1.0, 0.12, 0.0), 'near': (0.03, 3.0, NEAR, 1.0, 0.16, -1.0)}
 
 
+"""Reverberation gathers around 200 Hz when hundreds of people talk: a sound engineer takes a little of it away."""
+LIGHTER = [(20, -6), (160, -5.5), (270, -3.5), (450, 0), (20000, 0)]
+
+
 def level(x, target):
     """Same loudness for every ingredient before the mix."""
     return x * undb(target - lufs(x))
@@ -91,13 +95,13 @@ def claps(name, seconds, count, start=0.0, end=None, **options):
 def murmur():
     s = 22.0
     few = some('murmur-cries', s, 9, {'he': 0.5, 'ouais': 0.3, 'woo': 0.2}, rest=9, first=9, sigma=3)
-    x = level(talkers('murmur', s, 330, [0.36, 0.45, 0.55]), -22) + level(few, -37) + level(claps('murmur-claps', s, 5, 6.0, 9.5, closest=9), -41)
+    x = level(shape(talkers('murmur', s, 330, [0.36, 0.45, 0.55]), LIGHTER, True), -22) + level(few, -34) + level(claps('murmur-claps', s, 5, 6.0, 9.5, closest=9), -39)
     return tidy(x, True)
 
 
 def buzz():
     s = 17.0
-    x = level(talkers('buzz', s, 330, [0.55, 0.68, 0.8], activity=0.5), -22)
+    x = level(shape(talkers('buzz', s, 330, [0.55, 0.68, 0.8], activity=0.5), LIGHTER, True), -22)
     x = x + level(shouts('buzz-cries', s, 130, {'he': 0.35, 'ouais': 0.3, 'aah': 0.05, 'woo': 0.2, 'scream': 0.1}, rest=3.2, first=4), -25)
     return tidy(x + level(claps('buzz-claps', s, 60, sigma=5, closest=6), -33), True)
 
@@ -110,8 +114,11 @@ def cheer():
 
 def clapping():
     s = 13.0
-    x = level(claps('applause', s, 1100, closest=3.5), -21) + level(some('applause-cries', s, 45, CHEERS, rest=2.4, first=2), -28.5)
-    return tidy(x, True)
+    h = Hands(s, 'applause-near')
+    applause(h, 110, sigma=6, closest=3)
+    x = level(claps('applause', s, 700, sigma=5, closest=5), -26) + level(h.render(2.5, 0.3), -20)
+    x = shape(x, [(20, 0), (1800, 0), (3500, -2.4), (7000, -4), (14000, -5.6)], True) # the hands of the other stand are far
+    return tidy(x + level(some('applause-cries', s, 45, CHEERS, reverb=0.3, rest=2.4, first=2), -27), True)
 
 
 def protest():
@@ -147,7 +154,7 @@ def away(v):
     n = f'away{v}'
     corner = (0, 0.15, 0, 0.85) if v % 2 else (0, 0.15, 0.85, 0)
     react = lambda r: float(np.clip(r.lognormal(np.log(0.26), 0.5), 0.05, 1.3))
-    group = some(n, 7.0, 70, CHEERS, 3.0, 0.7, 14, corner, end=2.6, rest=0.35, sigma=4, women=0.35, children=0.08, react=react)
+    group = some(n, 7.0, 34, CHEERS, 3.0, 0.2, 7, corner, end=2.6, rest=0.35, sigma=4, women=0.4, children=0.1, react=react)
     h = Hands(7.0, n + '-claps')
     r = h.r
     seats = Seats(r, 60, corner, 14)

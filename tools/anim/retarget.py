@@ -17,7 +17,7 @@ import subprocess
 import numpy as np
 
 import rig
-from rig import BODY, IDX, NB, REST, axis_angle, between, fk, qinv, qmul, qnorm, qrot, slerp, to_local
+from rig import BODY, IDX, NB, REST, axis_angle, fk, qinv, qmul, qnorm, qrot, slerp, to_local
 
 MOCAP = os.environ.get("CMU_MOCAP", "/home/user/una-dinosauria/cmu-mocap")
 CACHE = os.environ.get("MOCAP_CACHE", "/tmp/claude-0/s/692326871268/scratchpad/anim-mocap/cache")

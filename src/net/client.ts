@@ -7,13 +7,13 @@ import type { NetInfo, Session } from '../shared/contracts';
 import { copyFrame, createFrame, lerpFrame } from '../shared/frame';
 import { smooth } from '../shared/math';
 import { NO_INPUT } from '../shared/types';
-import type { FrameState, MatchConfig, MatchEvent, MatchResult, MatchStats, PlayerData, PlayerInput, Side, Tactics } from '../shared/types';
+import type { FrameState, MatchConfig, MatchEvent, MatchResult, MatchStats, PlayerData, PlayerFrame, PlayerInput, Side, Tactics } from '../shared/types';
 import type { Env } from './env';
 import { SAY } from './errors';
 import { stillMatters } from './events';
 import { writeMessage } from './messages';
 import type { HostMessage, Order } from './messages';
-import { Playout } from './playout';
+import { Playout, TICK_MS } from './playout';
 import { Predictor } from './predict';
 import { HELD_MAX, KIND, MAX_SAMPLES, MatchCodec, decodeSnapshot, encodeInput, quantiseInput, since16 } from './protocol';
 import { StatsCodec, emptyStats, resultSoFar } from './stats';
@@ -46,10 +46,12 @@ const SILENT = 2000;
 /** and for this time: the match is over for him */
 const GIVE_UP = 30000;
 const NO_IMAGE = 400, AWAY_EVERY = 500;
-/** corrections after a guess fade out with this time constant, s */
-const SETTLE = 0.12;
+/** corrections after a guess fade out with this time constant, s: an athlete who jumps must not seem to brake */
+const SETTLE = 0.18;
 /** two bodies are never drawn closer than this, m */
 const BODIES = 0.56;
+/** highest speed drawn for the guessed athlete, m/s */
+const HURRY = 12;
 const MAX_SNAPS = 90;
 
 export class ClientSession implements Session {
@@ -82,10 +84,14 @@ export class ClientSession implements Session {
   private readonly guessB = createFrame();
   /** distance between the drawn place and the picture, for each athlete and the ball: fades out */
   private readonly shifts: Shift[] = Array.from({ length: 15 }, () => ({ x: 0, y: 0, z: 0 }));
+  /** the same for the guessed athlete, and where he was drawn last */
   private readonly held: Shift = { x: 0, y: 0, z: 0 };
+  private readonly place = { x: 0, z: 0 };
   private predicted = -1;
 
   private expected: number;
+  /** pictures in a row whose events begin too late */
+  private gaps = 0;
   private queue: MatchEvent[] = [];
   private out: MatchEvent[] = [];
   /** first tick ever drawn here: older events were seen by the others only */
@@ -216,10 +222,11 @@ export class ClientSession implements Session {
     const frame = this.spare.pop() ?? createFrame(), now = this.o.env.now();
     let s;
     try { s = decodeSnapshot(this.codec, data, this.o.id, frame); } catch (e) { this.spare.push(frame); throw e; }
-    if (!s) { this.spare.push(frame); return; }
+    // from another match, or from a time that cannot have been reached yet
+    if (!s || (this.hostTick >= 0 && frame.tick > this.hostTick + ((now - this.hostAt) / TICK_MS) * 1.5 + 120)) { this.spare.push(frame); return; }
+    this.count(s.count, now - this.heard > 1000);
     this.heard = now;
     this.takeEvents(s.firstEvent, s.events);
-    this.count(s.count);
     const { tick } = frame;
     if (tick > this.hostTick) {
       const echo = s.echoes.find((e) => e.guest === this.o.seat);
@@ -237,8 +244,9 @@ export class ClientSession implements Session {
   }
 
   /** share of the pictures that never came, over about three seconds */
-  private count(n: number): void {
-    const step = this.lastCount < 0 ? 1 : (n - this.lastCount) & 255;
+  private count(n: number, cut: boolean): void {
+    if (cut || this.lastCount < 0) { this.lastCount = n; this.got = this.due = this.losses = 0; return; } // the past tells nothing any more
+    const step = (n - this.lastCount) & 255;
     this.got++;
     if (step > 128) return; // late, already counted as due
     this.lastCount = n;
@@ -272,7 +280,12 @@ export class ClientSession implements Session {
   private recycle(s: Snap): void { if (this.spare.length < 40) this.spare.push(s.frame); }
 
   private takeEvents(first: number, list: readonly MatchEvent[]): void {
-    if (first > this.expected) this.expected = first; // forgotten by the host after a very long absence
+    if (first > this.expected) {
+      // the host has not heard yet what is missing here; when he keeps saying so, he has forgotten it (very long absence)
+      if (++this.gaps < 45) return;
+      this.expected = first;
+    }
+    this.gaps = 0;
     for (let i = Math.max(0, this.expected - first); i < list.length; i++) {
       this.queue.push(list[i]);
       this.expected++;
@@ -280,7 +293,7 @@ export class ClientSession implements Session {
   }
 
   message(m: HostMessage): void {
-    if (m.k === 'over' && m.match === this.o.id) this.cut(SAY.hostGone);
+    if (m.k === 'over' && m.match === this.o.id) this.cut(SAY.matchStopped);
     if (m.k !== 'people' || this.closed) return;
     this.waiting = m.wait;
     this.net.people.forEach((p, i) => {
@@ -306,6 +319,8 @@ export class ClientSession implements Session {
 
   /** the host is gone for good: the score and the statistics of this instant remain */
   cut(notice: string): void {
+    // the match was stopped, then the room closed: the second reason says more
+    if (this.net.cut && notice === SAY.hostGone) this.net.notice = notice;
     if (this.closed || this.net.cut || this.result || this.final) return;
     for (const s of this.pendingStats) this.statsCodec.apply(s.numbers, s.from, s.goals, this.stats);
     const f = this.snaps[this.snaps.length - 1]?.frame ?? this.frame, score: [number, number] = [f.teams[0].score, f.teams[1].score];
@@ -361,22 +376,23 @@ export class ClientSession implements Session {
       mz = pr.dz * w + s.z * (1 - w);
     }
     if (this.predicted >= 0 && (!on || this.predicted !== mine)) Object.assign(this.shifts[this.predicted], this.held); // he glides back
-    this.predicted = on ? mine : -1;
+    if (!on || this.playout.jumped) this.predicted = -1;
 
     for (let i = 0; i < 14; i++) {
-      if (i === this.predicted) continue;
+      if (on && i === mine) continue;
       const p = f.players[i], s = this.shifts[i];
       p.x += s.x; p.y = Math.max(0, p.y + s.y); p.z += s.z;
     }
     if (on) {
       const p = me!, x = p.x, z = p.z;
-      p.x += mx; p.z += mz;
-      for (const q of f.players) {
-        if (q === p || !q.on) continue;
-        const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), room = Math.min(BODIES, Math.hypot(x - q.x, z - q.z));
-        if (d < room && d > 1e-3) { p.x += (dx / d) * (room - d); p.z += (dz / d) * (room - d); }
+      slide(f, p, mx, mz);
+      if (this.predicted === mine) { // a sudden change (a body that no longer stops him) takes a few images, except when the host moves him elsewhere
+        const gx = p.x - this.place.x, gz = p.z - this.place.z, d = Math.hypot(gx, gz), most = HURRY * dt;
+        if (d > most && d < 2.5) { p.x = this.place.x + (gx / d) * most; p.z = this.place.z + (gz / d) * most; }
       }
-      this.held.x = p.x - x; this.held.y = 0; this.held.z = p.z - z;
+      this.place.x = p.x; this.place.z = p.z;
+      this.held.x = p.x - x; this.held.z = p.z - z;
+      this.predicted = mine;
     }
 
     // the ball stays in the hands of its carrier, and comes back to its own path when it leaves them
@@ -454,6 +470,21 @@ export class ClientSession implements Session {
     this.stop();
     this.queue = [];
     this.out = [];
+  }
+}
+
+/** moves an athlete by (mx, mz) in small steps: he slides along the others, as the host will make him do, instead of going through them */
+function slide(f: FrameState, p: PlayerFrame, mx: number, mz: number): void {
+  const steps = Math.ceil(Math.hypot(mx, mz) / 0.15), others = f.players.filter((q) => q !== p && q.on);
+  // already closer than that for the host: a duel
+  const rooms = others.map((q) => Math.min(BODIES, Math.hypot(p.x - q.x, p.z - q.z)));
+  for (let k = 0; k < steps; k++) {
+    p.x += mx / steps; p.z += mz / steps;
+    others.forEach((q, i) => {
+      const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+      if (d >= rooms[i] || d < 1e-3) return;
+      p.x += (dx / d) * (rooms[i] - d); p.z += (dz / d) * (rooms[i] - d);
+    });
   }
 }
 

@@ -84,7 +84,7 @@ export class MatchReader {
       if (e.side === undefined) continue;
       const foe: Side = e.side === 0 ? 1 : 0;
       if (e.type === 'shot') { settle(0, false); settle(1, false); open()[e.side].push(null); }
-      else if (e.type === 'goal') settle(e.side, true);
+      else if (e.type === 'goal') { const l = open()[e.side]; if (l.length && l[l.length - 1] === null) l[l.length - 1] = true; else l.push(true); }
       else if (e.type === 'miss') settle(e.side, false);
       else if (e.type === 'save') settle(foe, false);
     }
@@ -148,7 +148,7 @@ export class MatchReader {
         this.queue.drop();
         this.queue.push({
           kind: 'goal', side, num: who?.num, keeper: who?.keeper, label: g.count ? `${ordinal(g.count)} but` : 'But', title: who?.name ?? this.config.teams[side === 1 ? 1 : 0].team.short,
-          detail: shotName(g) + (assist && assist.pid !== e.pid ? `, passe ${of(assist.name)}` : ''),
+          detail: shotName(g) + (assist && assist.pid !== e.pid && g.zone !== 'sept' ? `, passe ${of(assist.name)}` : ''),
           ...speed(e.value), priority: PRIORITY.goal, time: 3.6, least: 1.6,
         });
         break;
@@ -158,8 +158,8 @@ export class MatchReader {
         const saves = Math.max(1, p?.saves ?? 1), rate = p ? percent(p.saves, p.faced) : null;
         this.queue.drop(PRIORITY.seven);
         this.queue.push({
-          kind: 'save', side, num: who?.num, keeper: true, label: 'Arrêt', title: who?.name ?? 'Gardien', detail: `${ordinal(saves)} arrêt${other ? ` devant ${other.name}` : ''}`,
-          ...(rate !== null && (p?.faced ?? 0) >= 4 ? { figure: String(rate), unit: '%' } : {}), priority: PRIORITY.save, time: 2.4, least: 1,
+          kind: 'save', side, num: who?.num, keeper: true, label: `${ordinal(saves)} arrêt`, title: who?.name ?? 'Gardien', detail: other ? `Tir ${of(other.name)}` : '',
+          ...(rate !== null && (p?.faced ?? 0) >= 4 ? { figure: `${rate}${NB}%`, unit: 'd’arrêts' } : {}), priority: PRIORITY.save, time: 2.4, least: 1,
         });
         break;
       }
@@ -167,8 +167,8 @@ export class MatchReader {
       case 'yellow': case 'twoMin': case 'red': this.sanction(e.type, e, who, side); break;
       case 'sevenMetre':
         this.queue.push({
-          kind: 'seven', side, num: who?.num, label: `Jet de 7${NB}m`, title: this.config.teams[side === 1 ? 1 : 0].team.short,
-          detail: other ? `Faute ${of(other.name)}${who ? ` sur ${who.name}` : ''}` : 'Occasion franche annulée', figure: '7', unit: 'm', priority: PRIORITY.seven, time: 3, least: 1.4,
+          kind: 'seven', side, num: who?.num, label: who ? `Jet de 7${NB}m obtenu par` : `Jet de 7${NB}m`, title: who?.name ?? this.config.teams[side === 1 ? 1 : 0].team.short,
+          detail: other ? `Faute ${of(other.name)}` : 'Occasion franche annulée', figure: '7', unit: 'm', priority: PRIORITY.seven, time: 3, least: 1.4,
         });
         break;
       case 'turnover': {

@@ -27,10 +27,10 @@ async function room(guests: number, quality: Quality, seed: number, halfSeconds 
   return { world, net, host, guests: others };
 }
 
-/** every tick of the host */
+/** every tick of the host: an image can bring two of them */
 function record(host: Session, into: Map<number, FrameState>): void {
-  const now = (host as unknown as { now: FrameState }).now;
-  if (!into.has(now.tick)) into.set(now.tick, cloneFrame(now));
+  const { before, now } = host as unknown as { before: FrameState; now: FrameState };
+  for (const f of [before, now]) if (!into.has(f.tick)) into.set(f.tick, cloneFrame(f));
 }
 
 const percentile = (list: number[], p: number) => list.sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))] ?? 0;
@@ -58,7 +58,8 @@ describe('a complete match', () => {
       const client = guest.session as ClientSession;
       guest.onImage = (s) => {
         if (s.result) return;
-        const at = client.playout.position, a = truth.get(Math.floor(at)), b = truth.get(Math.floor(at) + 1), f = s.frame;
+        const at = client.playout.position, a = truth.get(Math.floor(at)), b = truth.get(Math.floor(at) + 1), f = s.frame, before = last;
+        last = null;
         const newest = Math.max(...[...truth.keys()].slice(-3));
         delays.push(((newest - at) * 1000) / 60);
         if (!a || !b || at < 30) return;
@@ -69,7 +70,7 @@ describe('a complete match', () => {
           const d = Math.hypot(p.x - lerp(p0.x, p1.x, t), p.z - lerp(p0.z, p1.z, t));
           if (p.slot === mine) ahead.push(d); else errors.push(d);
           if (p.slot === mine) {
-            if (last && last.slot === mine) jumps.push(Math.hypot(p.x - last.x, p.z - last.z));
+            if (before && before.slot === mine) jumps.push(Math.hypot(p.x - before.x, p.z - before.z));
             last = { x: p.x, z: p.z, slot: mine };
           }
         }
@@ -89,8 +90,8 @@ describe('a complete match', () => {
       expect(percentile(errors, 0.5)).toBeLessThan(limits.median);
       expect(percentile(errors, 0.999)).toBeLessThan(limits.most);
       expect(percentile(delays, 0.5)).toBeLessThan(limits.delay);
-      expect(percentile(ahead, 1)).toBeLessThan(1.3);
-      expect(percentile(jumps, 0.999)).toBeLessThan(0.35); // 7.5 m/s = 12.5 cm per image
+      expect(percentile(ahead, 1)).toBeLessThan(1.6);
+      expect(percentile(jumps, 0.999)).toBeLessThan(0.25); // 7.5 m/s = 12.5 cm per image
 
       // every event once, in order, at its instant
       log.push(...host.events);

@@ -283,7 +283,7 @@ export class HostLobby extends BaseLobby {
       case 'loaded': if (g.playing && m.match === this.match) this.session?.loaded(g.seat); return;
       case 'order': if (g.playing && m.match === this.match) this.session?.order(g.seat, m.order); return;
       case 'quit': if (g.playing && m.match === this.match) this.session?.quit(g.seat); return;
-      case 'resume': if (g.playing) this.comeBack(g); return;
+      case 'resume': this.comeBack(g); return;
       case 'bye': {
         this.guests.splice(this.guests.indexOf(g), 1);
         this.session?.quit(g.seat);
@@ -347,12 +347,14 @@ export class HostLobby extends BaseLobby {
     };
   }
 
-  /** a guest comes back into the running match: new page, or connection found again */
+  /** a guest comes back into the running match (new page, connection found again), or comes to watch it */
   private comeBack(g: Guest): void {
-    const event = this.session?.rejoin(g.seat) ?? null;
-    if (event === null || g.peer === null) return;
+    if (!this.session || g.peer === null || (!g.playing && this.state.phase !== 'match')) return;
+    const event = g.playing ? this.session.rejoin(g.seat) : this.session.watch(g.seat, g.name);
+    if (event === null) return;
+    g.playing = true;
     this.say(g.peer, this.startMessage(g, event));
-    this.session!.refresh(g.seat);
+    this.session.refresh(g.seat);
   }
 
   /** the match has its result, or the host left it: everybody is back in the room, for another one */

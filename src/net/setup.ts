@@ -16,9 +16,9 @@ const PLAYS: readonly Tactics['play'][] = ['auto', 'circulation', 'croise', 'ecr
 const record = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const number = (v: unknown, low: number, high: number): number | null => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, low, high) : null);
 
-/** teams and line-ups known by this device: people can only play together when it is the same on all devices */
+/** teams, squads and ratings known by this device: people can only play together when it is the same on all devices */
 export function fingerprint(db: Database): string {
-  return hash(`${db.version}|${db.season}|${db.teams.map((t) => `${t.id}:${t.roster.map((r) => `${r.p}#${r.num}`).join()}`).join(';')}`).toString(36);
+  return hash(`${db.version}|${db.season}|${db.teams.map((t) => `${t.id}:${t.roster.map((r) => `${r.p}#${r.num}=${db.players[r.p]?.ovr ?? 0}`).join()}`).join(';')}`).toString(36);
 }
 
 /** wishes about tactics that come from a menu or from another device: only known values stay */

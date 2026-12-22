@@ -2,15 +2,19 @@
 import functools
 
 import numpy as np
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter
 
 import feet
 import rig
-from rig import IDX, NB, axis_angle, qmul, qrot, slerp
+from rig import IDX, axis_angle, qmul, qnorm, slerp
 
 from retarget import UP, Motion, Take, retarget
 
 # quiet take of each actor: gives the orientation of his soles when he stands
-CALIBRATION = {"09": "09_12", "16": "16_47", "35": "35_01", "78": "78_24", "102": "78_24", "127": "127_03", "07": "07_01", "08": "08_01"}
+CALIBRATION = {"09": "09_12", "16": "16_47", "35": "35_01", "78": "78_24", "102": "78_24", "127": "127_03", "07": "07_01", "08": "08_01",
+               "90": "90_22", "104": "104_19", "139": "139_30", "140": "140_06", "143": "143_32"}
+# takes of men who stand, sit or make gestures, with small jumps of the markers
+QUIET = {"77_02", "14_27", "13_05", "137_41", "140_06", "140_07", "18_10", "21_11", "79_71", "79_74", "69_17", "69_19", "75_18"}
 _bias = {}
 
 
@@ -21,10 +25,64 @@ def bias_of(subject):
     return _bias[subject]
 
 
+def without_jumps(m, sigma=0.075, times=6.0, least_turn=25.0, least_move=12.0):
+    """calm takes: when a marker is hidden for an instant the body jumps by a few millimetres. These instants, far above what the bone does
+    around them, are smoothed; all the rest is untouched. least_turn (rad/s2) and least_move (m/s2): smallest acceleration that counts"""
+    m = m.copy()
+    f = m.fps
+
+    def weight(x, least):
+        x = gaussian_filter1d(x, 1.0, axis=0, mode="nearest")
+        a = np.linalg.norm(np.gradient(np.gradient(x, axis=0), axis=0), axis=1) * f * f
+        jump = a > np.maximum(times * median_filter(a, int(0.9 * f) | 1, mode="nearest"), least)
+        return gaussian_filter1d(maximum_filter1d(jump.astype(float), int(0.14 * f) | 1), 0.03 * f, mode="nearest")
+
+    q = rig.continuous(m.q)
+    each = [weight(2 * q[:, i], least_turn) for i in range(rig.NB)]
+    arm = {s: [IDX[f"{b}_{s}"] for b in ("clavicle", "upperarm", "lowerarm", "hand")] for s in "lr"}
+    head = [IDX["neck_01"], IDX["head"]]
+    # the bones of a chain compensate each other: they are smoothed together. A jump of the trunk or of a leg concerns the whole body
+    body = np.max([weight(m.pelvis, least_move)] + [each[i] for i in range(rig.NB) if i not in arm["l"] + arm["r"] + head], axis=0)
+    w = np.repeat(body[:, None], rig.NB, 1)
+    for chain in (arm["l"], arm["r"], head):
+        w[:, chain] = np.max([body] + [each[i] for i in chain], axis=0)[:, None]
+    m.pelvis = m.pelvis * (1 - body[:, None]) + gaussian_filter1d(m.pelvis, sigma * f, axis=0, mode="nearest") * body[:, None]
+    m.q = slerp(q, qnorm(gaussian_filter1d(q, sigma * f, axis=0, mode="nearest")), w)
+    return m
+
+
+def without_flips(m, flex=(-55, 78), side=36, turn=58, margin=0.025):
+    """a hidden marker of the toes turns the foot over during a few images of a swing: where the ankle goes beyond what a joint can do, it
+    goes directly from the last possible position to the next one. Angles in degrees; + = toes down"""
+    m = m.copy()
+    k = int(margin * m.fps)
+    for s in "lr":
+        q = rig.continuous(m.q[:, IDX[f"foot_{s}"]])
+        down = rig.qrot(rig.qinv(q), rig.REST[IDX[f"foot_{s}"]] - rig.REST[IDX[f"calf_{s}"]])  # the calf seen from the foot
+        down = down / np.linalg.norm(down, axis=1, keepdims=True)
+        ahead = rig.qrot(q, np.array([0, 0, 1.0]))
+        a = np.degrees(np.arctan2(down[:, 2], -down[:, 1]))
+        b = np.degrees(np.arcsin(np.clip(down[:, 0], -1, 1)))
+        c = np.degrees(np.arctan2(ahead[:, 0], np.hypot(ahead[:, 1], ahead[:, 2])))
+        bad = maximum_filter1d(((a < flex[0]) | (a > flex[1]) | (np.abs(b) > side) | (np.abs(c) > turn)).astype(int), 2 * k + 1) > 0
+        for i, j in feet._runs(bad):
+            if i == 0 or j == len(q):
+                q[i:j] = q[j if i == 0 else i - 1] if not bad.all() else q[i:j]
+                continue
+            u = np.linspace(0, 1, j - i + 2)[1:-1]
+            near = q[j] if q[i - 1] @ q[j] > 0 else -q[j]
+            q[i:j] = slerp(np.repeat(q[i - 1][None], j - i, 0), np.repeat(near[None], j - i, 0), u * u * (3 - 2 * u))
+        m.q[:, IDX[f"foot_{s}"]] = q
+    return m
+
+
 @functools.lru_cache(maxsize=24)
 def _load(take):
     m = retarget(Take(take))
+    if take in QUIET:
+        m = without_jumps(m)
     m = feet.apply_bias(m, bias_of(take.split("_")[0]) or feet.foot_bias(m))
+    m = without_flips(m)
     m.known = feet.detect(m)
     m.pelvis[:, 1] -= feet.floor_level(m)
     return m
@@ -161,7 +219,7 @@ def finish(name, c, travel, T, contacts, frames=None, clean=None, hook=None, **m
 
 def report(clip):
     m = clip.meta
-    W, P = rig.fk(clip.pelvis, clip.q)
+    _, P = rig.fk(clip.pelvis, clip.q)
     v = np.array([np.sin(np.radians(m.get("dir", 0))), np.cos(np.radians(m.get("dir", 0)))]) * m.get("speed", 0)
     out = []
     for s in "lr":

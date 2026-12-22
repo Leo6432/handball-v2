@@ -229,7 +229,7 @@ export class Director {
     const shot = this.live;
     if (shot) {
       shot.t += dt;
-      if (shot.t >= shot.length) this.nextShot(live);
+      if (shot.t >= shot.length || (shot.shot.spoiled && shot.t > 0.6)) this.nextShot(live);
     }
     if (this.live) p.pose = this.live.shot.update(this.context(live), this.live.t, dt);
   }
@@ -320,10 +320,10 @@ export class Director {
     const winner = sideOf(frame.teams[0].score >= frame.teams[1].score ? 0 : 1);
     const team = frame.players.filter((p) => p.on && p.side === winner && p.slot % 7 !== 0).map((p) => p.slot);
     this.play(0.9, [
-      [new GroupShot(team, { eye: 1.55, margin: 1, drift: 0.07, most: 4.2 }), 3.6],
+      [new GroupShot(team, { eye: 1.55, margin: 1, drift: 0.07, most: 3.4, pick: 3 }), 3.6],
       [new CloseUp(this.star(frame, winner), { height: 1.3, push: 0.86 }), 3],
       [new CloseUp(this.star(frame, sideOf(1 - winner)), { height: 1.3, push: 0.9 }), 2.6],
-      [new GroupShot(team, { eye: 2.2, margin: 1.15, drift: -0.05, most: 5 }), 4.5],
+      [new GroupShot(team, { eye: 2.2, margin: 1.15, drift: -0.05, most: 4.2, pick: 5 }), 4.5],
       [new Crane('hallWide', [10, 4.5, 12, -3, 1.4, -2, 42], [15, 11, 17, 0, 1.4, -2, 44], 14), Infinity],
     ], frame);
   }

@@ -52,19 +52,22 @@ export interface PlayerCardProps {
   size?: 's' | 'm' | 'l';
   onPress?: () => void;
   selected?: boolean;
+  /** size s: second line, the position when absent */
+  detail?: string;
+  autofocus?: boolean;
   navKey?: string;
   class?: string;
 }
 
 /** the card: rating, position, face, six values. The material follows the rating (see RatingBadge) */
-export function PlayerCard({ pid, player: p, num, kit, source, size = 'm', onPress, selected, navKey, class: cls }: PlayerCardProps) {
+export function PlayerCard({ pid, player: p, num, kit, source, size = 'm', onPress, selected, detail, autofocus, navKey, class: cls }: PlayerCardProps) {
   const labels = cardLabels(p.pos);
   const names = cardNames(p.pos);
   const pos = POS_LABEL[p.pos];
   const inside = size === 's' ? (
     <>
       <span class="k-pl-num t-num t-tab">{num ?? ''}</span>
-      <span class="k-pl-name"><b class="t-cut">{p.label}</b><small class="t-cut">{pos.name}</small></span>
+      <span class="k-pl-name"><b class="t-cut">{p.label}</b><small class="t-cut">{detail ?? pos.name}</small></span>
       <Flag code={p.nat} size=".8rem" decorative />
       <RatingBadge value={p.ovr} size="s" />
     </>
@@ -85,7 +88,7 @@ export function PlayerCard({ pid, player: p, num, kit, source, size = 'm', onPre
   const cls2 = cx(size === 's' ? 'k-pl' : `k-pc k-pc--${size} k-pc--${tierOf(p.ovr)}`, selected && 'is-pick', cls);
   const label = `${fullName(p)}, ${pos.name}, note ${p.ovr}`;
   return onPress
-    ? <button type="button" class={cls2} aria-label={label} aria-pressed={selected} data-key={navKey ?? `player-${pid}`} onClick={onPress}>{inside}</button>
+    ? <button type="button" class={cls2} aria-label={label} aria-pressed={selected} data-autofocus={autofocus ? '' : undefined} data-key={navKey ?? `player-${pid}`} onClick={onPress}>{inside}</button>
     : <div class={cls2} role="group" aria-label={label}>{inside}</div>;
 }
 

@@ -191,7 +191,7 @@ function choosePass(w: World, a: Athlete, input: PlayerInput, long: boolean, bou
     if (r === a || !plays(r)) continue;
     const dx = r.x - a.x, dz = r.z - a.z, d = Math.hypot(dx, dz), off = Math.abs(angleDiff(yaw, Math.atan2(dz, dx)));
     if (d < 1 || off > 1.2) continue;
-    const v = -off * 2.2 - Math.abs(d - (long ? 16 : 6)) * 0.05 - passRisk(w, a, 1.75, r.x, 1.4, r.z, 14) * 0.5;
+    const v = -off * 2.2 - Math.abs(d - (long ? 16 : 6)) * 0.05 - passRisk(w, a, 0.18, 1.75, r.x, 1.4, r.z, 14) * 0.5;
     if (v > bestV) { bestV = v; to = s; }
   }
   if (to < 0) return bestPass(w, a).req;

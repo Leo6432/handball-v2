@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personnages</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #20242b; color: #e8eaee; font: 13px system-ui, sans-serif; }
+  canvas { display: block; }
+  #ui { position: fixed; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; max-width: 70vw; }
+  #ui button, #ui select { background: #2d333dcc; color: inherit; border: 1px solid #4a5363; border-radius: 4px; padding: 5px 8px; font: inherit; cursor: pointer; }
+  #info { position: fixed; right: 10px; top: 10px; text-align: right; white-space: pre; opacity: .8; }
+</style>
+</head>
+<body>
+<div id="ui"></div><div id="info"></div>
+<script type="module" src="./characters.ts"></script>
+</body>
+</html>

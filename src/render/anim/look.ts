@@ -4,10 +4,10 @@
  */
 import { ARM, B, Body } from './pose';
 import type { Pose } from './pose';
-import { qAxis, qInvMul, qMul, qRotate, ramp, softClamp, spring, identity, vec } from './quat';
+import { qAxis, qMul, qRotate, ramp, softClamp, spring, identity, vec } from './quat';
 import { wrap } from './root';
 
-const a = vec(3), b = vec(3), q = identity(1), local = identity(1);
+const a = vec(3), b = vec(3), q = identity(1);
 const DEG = Math.PI / 180;
 
 /** fastest turn of the head, rad/s */
@@ -46,8 +46,11 @@ export class Look {
     }
   }
 
-  /** turns the head (and the chest a little) to the point (x, y, z). `w` = wanted weight. The trunk must be placed; moves the bones from the chest up. */
-  update(body: Body, pose: Pose, x: number, y: number, z: number, w: number, dt: number) {
+  /**
+   * turns the head to the point (x, y, z). `w` = wanted weight, `trunk` = how much the chest may help (0 during a gesture: a throw would lose
+   * its direction). The trunk must be placed; moves the bones from the chest up.
+   */
+  update(body: Body, pose: Pose, x: number, y: number, z: number, w: number, trunk: number, dt: number) {
     const { w: rot, p } = body, head = B.head * 3;
     const dx = x - p[head], dy = y - p[head + 1] - 0.08, dz = z - p[head + 2], flat = Math.hypot(dx, dz);
     // subject at his feet or on himself: he keeps his direction
@@ -79,10 +82,9 @@ export class Look {
     if (k < 0.002) return;
 
     // the top of the back turns when the neck comes to its end
-    const gaze = chest + this.yaw[0];
     let turn = softClamp(this.yaw[0], 100 * DEG, 0.8);
     const extra = Math.sign(turn) * Math.max(0, Math.abs(turn) - 38 * DEG) * 0.42;
-    spring(this.help, 0, extra * k, 14, dt);
+    spring(this.help, 0, extra * k * trunk, 14, dt);
     const h = Math.max(-0.4, Math.min(0.4, this.help[0]));
     if (Math.abs(h) > 1e-4) {
       qAxis(q, 0, 0, 1, 0, h * 0.4);
@@ -100,14 +102,13 @@ export class Look {
     qRotate(b, 0, rot, B.chest * 4, 0, 0, 1);
     const from = Math.atan2(b[0], b[2]);
     turn = softClamp(this.yaw[0] - wrap(from - chest), 74 * DEG, 0.8);
-    void gaze;
     const dYaw = wrap(from + turn - yaw0) * k, dPitch = (this.pitch[0] - pitch0) * k;
     // the head stays level when the body leans on a side
     qRotate(b, 0, rot, B.head * 4, 1, 0, 0);
     const roll = -Math.asin(Math.max(-0.9, Math.min(0.9, b[1]))) * 0.55 * k;
     for (let i = 0; i < 2; i++) {
       const bone = i === 0 ? B.neck : B.head, part = i === 0 ? 0.42 : 1;
-      if (i === 1) { qInvMul(local, 0, pose.q, 0, pose.q, 0); body.place(B.head); qMul(rot, B.head * 4, rot, B.neck * 4, pose.q, B.head * 4); }
+      if (i === 1) { body.place(B.head); qMul(rot, B.head * 4, rot, B.neck * 4, pose.q, B.head * 4); }
       if (i === 0) this.apply(rot, bone, dYaw * part, dPitch * part, roll * part, yaw0);
       else {
         // what the neck has not done

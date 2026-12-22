@@ -101,6 +101,7 @@ export class FlatView implements GameView {
     if (close) g.closePath();
   }
   private line(points: P3[], width = 0.05): void {
+    if (points.length < 2) return; // dash of the 9 m line outside the court
     const mid = this.at(...points[points.length >> 1]);
     this.g.lineWidth = Math.max(1, mid.d * width);
     this.path(points);

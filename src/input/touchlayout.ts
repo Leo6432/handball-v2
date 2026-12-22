@@ -59,7 +59,8 @@ export function layoutTouch(width: number, height: number, safe: Insets = { top:
   const reach = 50 * k;
   return {
     width, height, portrait, k, corner, inner: outer * 0.75, outer, buttons,
-    home: { x: Math.max(12, safe.left) + 84 * k, y: height - Math.max(10, safe.bottom) - 84 * k - lift },
+    // held upright the pass button is close to the ring: the stick goes a little further to the side
+    home: { x: Math.max(12, safe.left) + (portrait ? 76 : 84) * k, y: height - Math.max(10, safe.bottom) - 84 * k - lift },
     reach, sprintAt: reach * 1.5, leash: reach * 1.95,
     stickRight: width * 0.5, stickTop: Math.max(56, height * 0.2),
   };

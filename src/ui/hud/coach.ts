@@ -45,7 +45,7 @@ export class Coach {
 
   private line(p: Person, frame: FrameState): HintLine {
     const device = this.device(p.index), family = familyOf(device);
-    const list = this.lessons.hints(family, p.shown, (frame.charge[p.controller] ?? 0) > 0, this.people.length > 1 ? 3 : 4);
+    const list = this.lessons.hints(family, p.shown, (frame.charge[p.controller] ?? 0) > 0, family === 'touch' ? 1 : this.people.length > 1 ? 3 : 4);
     return { controller: p.controller, hints: list.map((hint) => ({ hint, keys: this.keys(device, hint) })) };
   }
 

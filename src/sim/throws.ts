@@ -34,6 +34,16 @@ export function bodyPoint(a: Athlete, p: readonly [number, number, number], out:
 /** centre of the ball at the key instant of a throwing action */
 export const releasePoint = (a: Athlete, act: Act, out: Point) => bodyPoint(a, HAND_AT_KEY[act] ?? HAND_CARRY, out);
 
+/** A thrower who is held keeps his hand on his side of the defender: the ball never starts inside the body of an opponent. */
+function clearHand(w: World, a: Athlete, p: Point): void {
+  const room = TUNING.block.trunk + BALL.radius + 0.04;
+  for (let i = first(other(a.side)); i < first(other(a.side)) + 7; i++) {
+    const o = w.athletes[i];
+    if (!plays(o) || Math.abs(o.x - p.x) > room || p.y > o.y + heightOf(o)) continue;
+    for (let k = 0; k < 6 && Math.hypot(p.x - o.x, p.z - o.z) < room; k++) { p.x += (a.x - p.x) * 0.2; p.z += (a.z - p.z) * 0.2; }
+  }
+}
+
 /** Where an athlete will be in t seconds if he goes on with the run he wants. */
 export function futureOf(a: Athlete, t: number, out: { x: number; z: number }): { x: number; z: number } {
   const dx = a.wx - a.vx, dz = a.wz - a.vz;
@@ -80,7 +90,7 @@ export function aimPass(w: World, a: Athlete, req: PassRequest, px: number, py: 
       const end = r.x >= 0 ? 1 : -1;
       if (!r.air && !isKeeper(r) && !inGoalArea(r.x, r.z, end)) pushOutOfArea(flat.x, flat.z, end, 0.3, flat);
       flat.x = clamp(flat.x, -COURT.halfLength + 0.5, COURT.halfLength - 0.5);
-      flat.z = clamp(flat.z, -COURT.halfWidth + 0.35, COURT.halfWidth - 0.35);
+      flat.z = clamp(flat.z, -COURT.halfWidth + 0.8, COURT.halfWidth - 0.8);
       // the ball is taken in front of the body, a little on the side of the run
       let ox = px - flat.x, oz = pz - flat.z;
       const l = Math.max(0.1, Math.hypot(ox, oz)), v = Math.hypot(r.vx, r.vz);
@@ -100,6 +110,7 @@ export function aimPass(w: World, a: Athlete, req: PassRequest, px: number, py: 
 export function releasePass(w: World, a: Athlete, req: PassRequest): void {
   const T = TUNING.pass, rng = w.rng;
   releasePoint(a, req.act, hand);
+  clearHand(w, a, hand);
   let time = aimPass(w, a, req, hand.x, hand.y, hand.z, meet);
   const x = meet.x, y = meet.y, z = meet.z;
 
@@ -165,6 +176,7 @@ export function releaseShot(w: World, a: Athlete, req: ShotRequest): void {
   const T = TUNING.shot, rng = w.rng;
   const end = w.teams[a.side].dir;
   releasePoint(a, req.act, hand);
+  clearHand(w, a, hand);
   const info = shotInfo(w, a, req);
   const goalX = COURT.halfLength * end;
   const distance = Math.hypot(goalX - hand.x, req.z - hand.z);

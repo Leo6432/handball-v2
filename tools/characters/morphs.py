@@ -244,7 +244,7 @@ def deltas():
 
 
 def groups():
-    body = list(_bodies.__code__.co_consts and [k for k in deltas() if not k.startswith("x:") and k[:-1] not in FACE])
+    body = [k for k in deltas() if not k.startswith("x:") and k[:-1] not in FACE]
     face = [k for k in deltas() if k[:-1] in FACE and k[-1] in "+-"]
     return body, face, [k for k in deltas() if k.startswith("x:")]
 

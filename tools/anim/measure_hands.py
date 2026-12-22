@@ -52,6 +52,7 @@ def main():
     src = open(FILE, encoding="utf8").read()
     new, moved = src, 0.0
 
+    # the pattern stops at the bracket of one point: the names, the order and the comments of the file stay as they are
     def put(pattern, p):
         nonlocal new, moved
         m = re.search(pattern + r"(\[[^\]]*\])", new)
@@ -59,15 +60,12 @@ def main():
             raise SystemExit("not found in handpoints.ts: " + pattern)
         moved = max(moved, float(np.abs(np.array(eval(m.group(2))) - p).max()))
         new = new[:m.start(2)] + text(p) + new[m.end(2):]
-    a, b = (new.split("HAND_AT_KEY_2")[0], "HAND_AT_KEY_2" in new)
-    del a
     for k, p in first.items():
         put(r"(HAND_AT_KEY\b[\s\S]*?\[Act\." + k + r"\]: )", p)
         print(f"{k:10s} {text(p):22s} {CLIPS[k]}")
-    if b:
-        for k, p in second.items():
-            put(r"(HAND_AT_KEY_2\b[\s\S]*?\[Act\." + k + r"\]: )", p)
-            print(f"{k:10s} {text(p):22s} {SECOND[k]}")
+    for k, p in second.items():
+        put(r"(HAND_AT_KEY_2\b[\s\S]*?\[Act\." + k + r"\]: )", p)
+        print(f"{k:10s} {text(p):22s} {SECOND[k]}")
     for k, p in points.items():
         put(r"(" + k + r"[^=]*= )", p)
         print(f"{k:12s} {text(p)}")

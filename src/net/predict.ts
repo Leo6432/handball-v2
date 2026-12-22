@@ -68,8 +68,8 @@ function driven(f: FrameState, p: PlayerFrame): boolean {
 
 /** farthest that the drawn athlete can be from the picture of the host, m: beyond, duels would look wrong */
 const REACH = 1;
-/** s: time constant of the corrections, and time to take over an athlete */
-const SETTLE = 0.12, BLEND = 0.1;
+/** s: time constant of the corrections, and time to go from the picture of the host to the guess: shorter, he seems to be pushed */
+const SETTLE = 0.12, BLEND = 0.3;
 /** inputs kept for the replay, ticks */
 const KEEP = 90;
 
@@ -77,7 +77,7 @@ export class Predictor {
   /** place of the drawn athlete relative to the picture of the host, m */
   dx = 0;
   dz = 0;
-  /** 0 = just taken, 1 = guessed for good */
+  /** 0 = drawn where the host says, 1 = guessed: moves slowly towards `trust` */
   weight = 0;
   /** guessed state at the newest sample */
   readonly runner: Runner = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -90,6 +90,7 @@ export class Predictor {
   private legs: Legs | null = null;
   /** real speed / expected speed, learned from the pictures: tiredness, duels, line of the goal area */
   private scale = 1;
+  /** 0 to 1: the host does what is expected from this stick */
   private trust = 0;
   /** difference left by the last corrections, fades out */
   private ex = 0;
@@ -147,15 +148,15 @@ export class Predictor {
    */
   apply(p: PlayerFrame, dt: number, ahead: number): boolean {
     if (!this.free || !p.on || p.slot !== this.slot || p.y > 0.02) { this.weight = 0; return false; }
-    this.weight = Math.min(1, this.weight + dt / BLEND);
+    this.weight += clamp(this.trust - this.weight, -dt / BLEND, dt / BLEND);
     const fade = Math.exp(-dt / SETTLE), r = this.runner;
     this.ex *= fade; this.ez *= fade;
     const gx = r.x + r.vx * ahead + this.ex - p.x, gz = r.z + r.vz * ahead + this.ez - p.z;
     // the farther, the more it is held back
-    const d = Math.hypot(gx, gz), k = (d > 1e-4 ? (REACH * Math.tanh(d / REACH)) / d : 1) * this.trust;
+    const d = Math.hypot(gx, gz), k = d > 1e-4 ? (REACH * Math.tanh(d / REACH)) / d : 1;
     this.dx = gx * k; this.dz = gz * k;
 
-    const share = smooth(this.weight) * this.trust, before = Math.hypot(p.vx, p.vz), after = Math.hypot(r.vx, r.vz);
+    const share = smooth(this.weight), before = Math.hypot(p.vx, p.vz), after = Math.hypot(r.vx, r.vz);
     const last = this.inputs.get(this.newest);
     if (last && last.btn & Btn.Sprint && before > 0.8 && after > 0.8) { // at full speed the chest follows the run
       const turn = angleDiff(Math.atan2(p.vz, p.vx), Math.atan2(r.vz, r.vx));

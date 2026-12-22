@@ -27,14 +27,28 @@ export async function lookForTransports(services: AppServices) {
 }
 
 /** a team as the other devices need it: its line-up is the one saved on this device */
-export const onlineTeam = (choice: TeamChoice, kit: OnlineTeam['kit']): OnlineTeam => ({
-  id: choice.id, kit, ...(choice.lineup ? { lineup: choice.lineup as OnlineTeam['lineup'] } : {}), ...(choice.squad ? { squad: choice.squad } : {}), ...(choice.tactics ? { tactics: choice.tactics } : {}),
+const onlineTeam = (choice: TeamChoice, kit: OnlineTeam['kit']): OnlineTeam => ({
+  id: choice.id, kit, ...(choice.lineup ? { lineup: { ...choice.lineup } as OnlineTeam['lineup'] } : {}), ...(choice.squad ? { squad: [...choice.squad] } : {}), ...(choice.tactics ? { tactics: { ...choice.tactics } } : {}),
 });
 
 /** both teams with shirts that cannot be confused */
 export function onlineTeams(db: Database, home: TeamChoice, away: TeamChoice): OnlineSetup['teams'] {
   const { names } = chooseKits(teamOf(db, home.id), teamOf(db, away.id));
   return [onlineTeam(home, names[0] ?? 'home'), onlineTeam(away, names[1] ?? 'away')];
+}
+
+/**
+ * Both teams after a change on one side. The other team keeps the line-up that its player sent; the host may change its
+ * shirt when the two are too close, a guest only decides for himself.
+ */
+export function withTeam(db: Database, teams: OnlineSetup['teams'], side: Side, choice: TeamChoice, host: boolean): OnlineSetup['teams'] {
+  const other = teams[1 - side];
+  const [home, away] = side === 0 ? [choice.id, other.id] : [other.id, choice.id];
+  const { names } = chooseKits(teamOf(db, home), teamOf(db, away));
+  const usual = side ? 'away' : 'home';
+  const mine = onlineTeam(choice, names[side] ?? usual);
+  const theirs: OnlineTeam = host ? { ...other, kit: names[1 - side] ?? other.kit } : other;
+  return side === 0 ? [mine, theirs] : [theirs, mine];
 }
 
 let stopListening: (() => void)[] = [];

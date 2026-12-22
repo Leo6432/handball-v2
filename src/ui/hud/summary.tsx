@@ -5,7 +5,7 @@ import type { MatchConfig, MatchStats, Side } from '../../shared/types';
 import { cx, Portrait, Segmented, Table } from '../kit';
 import type { Column } from '../kit';
 import { NB, plural } from '../lib/format';
-import { Duels, LeadChart, Legend, ZoneCourt } from './charts';
+import { Duels, LeadChart, ZoneCourt } from './charts';
 import { bestRun, deeds, mark, percent, performers } from './figures';
 import type { Performer } from './figures';
 import { ShirtNumber } from './lower';
@@ -33,11 +33,11 @@ function Best({ config, view, p, label }: { config: MatchConfig; view: GameView;
       <Portrait pid={p.pid} player={player} kit={kit} num={p.num} source={source} />
       <div>
         <p class="t-label t-soft">{label}</p>
+        <Mark value={p.stats.note} big />
         <h2 class="t-title">{p.name}</h2>
         <p class="t-label">{config.teams[p.side].team.name}, n°{NB}{p.num}</p>
-        <p class="t-lead">{deeds(p.stats, p.keeper)}</p>
+        <p class="t-label t-soft">{deeds(p.stats, p.keeper)}</p>
       </div>
-      <Mark value={p.stats.note} big />
     </section>
   );
 }
@@ -62,7 +62,7 @@ export function Story({ config, stats, view, period, now, mvp }: SummaryProps & 
   const three = (side: Side) => all.filter((p) => p.side === side && p.pid !== best?.pid).slice(0, 3);
   return (
     <div class="h-story">
-      {best && <Best config={config} view={view} p={best} label={mvp ? 'Joueur du match' : 'Meilleur joueur pour l’instant'} />}
+      {best && <Best config={config} view={view} p={best} label={mvp ? 'Joueur du match' : 'Meilleur joueur'} />}
       <div class="h-story-chart">
         <LeadChart config={config} stats={stats} period={period} now={now} />
         {run && <p class="t-label t-soft">Plus longue série{NB}: {plural(run.goals, 'but')} de suite pour {config.teams[run.side].team.short}.</p>}
@@ -81,7 +81,6 @@ export function TeamsView({ config, stats }: { config: MatchConfig; stats: Match
       <section>
         <h3 class="t-head">Buts et tirs par zone</h3>
         <div class="h-zones-pair">{([0, 1] as const).map((side) => <ZoneCourt key={side} stats={stats} side={side} label={config.teams[side].team.short} />)}</div>
-        <Legend config={config} />
       </section>
     </div>
   );

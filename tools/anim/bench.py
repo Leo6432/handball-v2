@@ -98,8 +98,10 @@ def sit_up():
     g = 9.81
     up, down = 0.68, 0.98  # flight of the little jump
     fly = np.where((t > up) & (t < down), g / 2 * (t - up) * (down - t), 0.0)
-    m.pelvis[:, 1] = L.curve({0: SEAT, .16: .55, .30: .64, .46: .84, .60: .985, up: 1.03, down: 1.0, 1.10: .90, 1.24: .945, 1.40: .985, 1.62: .98, 1.80: .90, 2.0: .74, 2.20: .59, 2.32: .552, T: SEAT}, t, sharp=True) + fly
-    m.pelvis[:, 2] = L.curve({0: p0[2], .16: .03, .30: .13, .46: .25, .60: .32, up: .33, down: .36, 1.3: .36, 1.62: .345, 1.80: .27, 2.0: .13, 2.20: .01, 2.35: p0[2], T: p0[2]}, t, sharp=True)
+    m.pelvis[:, 1] = L.curve({0: SEAT, .16: .55, .30: .64, .46: .84, .60: .985, up: 1.03, down: 1.0, 1.10: .90, 1.24: .945, 1.40: .985, 1.62: .98, 1.80: .90, 2.0: .74, 2.20: .59, 2.32: .552,
+                              T: SEAT}, t, sharp=True) + fly
+    m.pelvis[:, 2] = L.curve({0: p0[2], .16: .03, .30: .13, .46: .25, .60: .32, up: .33, down: .36, 1.3: .36, 1.62: .345, 1.80: .27, 2.0: .13, 2.20: .01, 2.35: p0[2], T: p0[2]}, t,
+                             sharp=True)
     lean = L.curve({0: 37, .18: 49, .32: 45, .46: 26, .62: 3, .80: -7, 1.0: 2, 1.12: 12, 1.35: -6, 1.62: 3, 1.80: 30, 2.0: 44, 2.2: 38, 2.35: 28, T: 37}, t, sharp=True)
     m = L.lean_to(m, 0 * t + lean, 0.0, 0.5)
     # first pose of sit_1 at both ends
@@ -114,7 +116,7 @@ def sit_up():
         h = np.radians(toe)
         ank[s] = where[s][0] + np.stack([0 * t, 0.137 * np.sin(h) + fly, 0.137 * (1 - np.cos(h)) - 0.02 * lift], 1)
         sole[s] = rig.qmul(np.broadcast_to(where[s][1], (len(t), 4)), rig.axis_angle([1.0, 0, 0], h))
-    m = feet.legs(m, ank, sole, {s: np.degrees(np.radians(toe)) * (1 - lift) for s in "lr"})
+    m = feet.legs(m, ank, sole, {s: toe * (1 - lift) for s in "lr"})
     m = L.gaze(m, L.track({0: 3, .5: -4, .9: -14, 1.5: -8, 2.0: 6, T: 3}, t), L.track({0: 0, .9: 0, 1.25: 22, 1.7: 14, 2.3: 0, T: 0}, t, 3), keep=0.2)
     back = dict(wrist=(0.36, 1.18, -0.13), pole=(0.5, -0.2, -1), fingers=(0.1, -0.5, 0.8), palm=(-1, 0, 0))
     sky = dict(wrist=(0.36, 2.06, 0.08), pole=(1, -0.3, -0.3), fingers=(0.12, 1, 0.1), palm=(-0.5, 0, 0.9), limit=90)
@@ -122,7 +124,8 @@ def sit_up():
     knees = dict(wrist=(0.27, 1.13, 0.36), pole=(0.6, -0.4, -1), fingers=(-0.1, -0.5, 0.9), palm=(-0.3, -0.9, -0.2))
     for i, s in enumerate("rl"):
         d = 0.02 * i
-        m = L.arm_keys(m, s, [(0, None), (.20, back), (.42, dict(wrist=(0.36, 1.35, 0.40), pole=(1, -0.6, -0.4), fingers=(0, 0.6, 0.8), palm=(-1, 0, 0))), (.72 + d, sky), (.98 + d, sky), (1.14 + d, shake), (1.28 + d, sky), (1.44 + d, shake),
+        m = L.arm_keys(m, s, [(0, None), (.20, back), (.42, dict(wrist=(0.36, 1.35, 0.40), pole=(1, -0.6, -0.4), fingers=(0, 0.6, 0.8), palm=(-1, 0, 0))), (.72 + d, sky), (.98 + d, sky),
+                              (1.14 + d, shake), (1.28 + d, sky), (1.44 + d, shake),
                               (1.58 + d, dict(shake, wrist=(0.42, 1.80, 0.28))), (2.0, knees), (T, None)], seed=91 + i, soft=1.5, fade=.1)
     m.known = {s: [[0.0, up], [down, T]] for s in "lr"}
     return S.finish("sit_up", m, .72, T, up=up, down=down, grip=[[0, "relaxed", "relaxed"], [.4, "fist", "fist"], [1.8, "relaxed", "relaxed"]], source="CMU 75_18 + key poses")

@@ -3,15 +3,24 @@
  *   ?open            starts on the home screen, without the title
  *   ?screen=match    opens a screen directly; other parameters are given to it (?screen=player&pid=...)
  *   ?sample          fictional teams even when public/data/db.json exists
+ *   ?big             21 clubs and 12 nations with invented players
+ *   ?faceless        no portrait: the shirts are shown instead
+ *   ?slow            slow loading of a match
+ *   ?net=...         see dev/ui-net.ts
  */
 import type { AppServices, AudioEngine, InputManager } from '../src/shared/contracts';
 import type { Database, MatchResult } from '../src/shared/types';
 import { mountApp } from '../src/ui/app';
+import { indexOf } from '../src/ui/context';
+import { withSavedLook } from '../src/ui/looks';
 import { settings } from '../src/ui/settings';
 import { go, type ScreenName } from '../src/ui/router';
 import { opened } from '../src/ui/screens/home';
 import { createInput } from '../src/input/manager';
+import { defaultOnlineSetup } from '../src/modes/config';
 import { sampleDatabase } from '../tests/fixtures/sample';
+import { bigDatabase, drawnPortrait } from './ui-data';
+import { fakeNet } from './ui-net';
 
 const query = new URLSearchParams(location.search);
 
@@ -20,6 +29,7 @@ const silent: AudioEngine = {
 };
 
 async function database(): Promise<Database> {
+  if (query.has('big')) return bigDatabase();
   if (!query.has('sample')) {
     try {
       const res = await fetch('/data/db.json');
@@ -33,8 +43,13 @@ const db = await database();
 const input: InputManager = createInput();
 const services: AppServices = {
   db, input, settings, audio: silent,
-  net: { available: async () => [], host: () => Promise.reject(new Error()), join: () => Promise.reject(new Error()) },
-  portrait: () => Promise.reject(new Error('no 3D view on this page')),
+  net: query.get('net') === 'real' ? (await import('../src/net/index')).createNet(db) : fakeNet(query.get('net'), defaultOnlineSetup(db)),
+  async portrait(pid, kit) {
+    if (query.has('faceless')) throw new Error('no 3D view on this page');
+    await new Promise((done) => setTimeout(done, 40));
+    const p = withSavedLook(pid, db.players[pid]), at = indexOf(db).teamsOf(pid)[0];
+    return drawnPortrait(pid, p, kit ?? at.team.kits.home, at.num);
+  },
   async play(req): Promise<MatchResult | null> {
     for (let i = 0; i <= 20; i++) { req.onProgress?.(i / 20, i < 8 ? 'Ouverture de la salle' : i < 15 ? 'Échauffement des joueurs' : 'Présentation des équipes'); await new Promise((r) => setTimeout(r, query.has('slow') ? 600 : 90)); }
     req.onReady?.();

@@ -5,9 +5,10 @@ point 45 cm in front of the chest, whatever the chest does. `frame`: a bone, 'bo
 """
 import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
+from scipy.ndimage import gaussian_filter1d
 
 import rig
-from rig import IDX, NB, REST, axis_angle, between, qinv, qmul, qnorm, qrot, slerp
+from rig import IDX, NB, REST, axis_angle, qinv, qmul, qnorm, qrot, slerp
 
 from retarget import UP, Motion, clavicle_pose
 
@@ -135,6 +136,28 @@ def orient_hand(m, side, fingers, palm, frame="body", weight=1.0, limit=75.0):
     swing = np.where((s > top)[:, None], slerp(np.broadcast_to(ID, swing.shape), swing, np.where(s > top, top / np.maximum(s, 1e-6), 1.0)), swing)
     local = qmul(swing, axis_angle(axis, np.radians(ang)))
     m.q[:, h] = blend_quat(m.q[:, h], local, w_array(m, weight))
+    return m
+
+
+def untwist(m, limit=75.0, sides="lr", sigma=0.05):
+    """arm nearly straight: the capture does not know whether the shoulder or the wrist turns. The twist of the hand beyond `limit` degrees
+    goes back to the shoulder: the arm turns about the line shoulder - wrist, the hand does not move"""
+    m = m.copy()
+    W, P = m.fk()
+    for s in sides:
+        up, fore, hand = (IDX[f"{b}_{s}"] for b in ("upperarm", "lowerarm", "hand"))
+        axis = REST[hand] - REST[fore]
+        axis = axis / np.linalg.norm(axis)
+        q = rig.continuous(m.q[:, hand])
+        angle = np.unwrap(2 * np.arctan2(q[:, :3] @ axis, q[:, 3]))
+        angle = np.degrees(angle - 2 * np.pi * np.round(np.median(angle) / (2 * np.pi)))
+        over = gaussian_filter1d(angle - np.clip(angle, -limit, limit), sigma * m.fps, mode="nearest")
+        if np.abs(over).max() < 1:
+            continue
+        line = P[:, hand] - P[:, up]
+        r = qnorm(np.concatenate([line / np.linalg.norm(line, axis=1, keepdims=True) * np.sin(np.radians(over) / 2)[:, None], np.cos(np.radians(over) / 2)[:, None]], 1))
+        m.q[:, up] = qmul(qinv(W[:, rig.PARENT[up]]), qmul(r, W[:, up]))
+        m.q[:, hand] = qmul(qinv(qmul(r, W[:, fore])), W[:, hand])
     return m
 
 
@@ -371,7 +394,6 @@ def drift(n, seed, size=1.0, slow=1, fast=4):
     return out / np.maximum(np.abs(out).max(0), 1e-6) * size
 
 
-
 # ---------------------------------------------------------------- key poses of the arms
 
 ARM = ("clavicle", "upperarm", "lowerarm", "hand")
@@ -453,6 +475,17 @@ def arm_keys(m, side, keys, life=1.2, seed=3, soft=1.0, fade=0.12):
             x = x + a / (1 + f0) * r.normal(0, 1, 3) * np.sin(2 * np.pi * f0 * tt[:, None] + r.uniform(0, 6.28, 3))
         m.q[:, i] = blend_quat(m.q[:, i], qmul(ref, from_rotvec(x)), w)
     return m
+
+
+def arm_path(m, side, keys, step=1 / 30, **kw):
+    """like arm_keys, but between two key poses the wrist follows a line near the body: the elbow stays bent when the fist goes from the
+    chest to above the head. All the poses must have the same frames; None only at both ends"""
+    given = [(t, k) for t, k in keys if k is not None]
+    times_, names = [t for t, _ in given], [n for n in ("wrist", "pole", "fingers", "palm") if n in given[0][1]]
+    lines = {n: PchipInterpolator(times_, np.array([k[n] for _, k in given], float)) for n in names}
+    rest = {n: v for n, v in given[0][1].items() if n not in names}
+    dense = [(t, dict(rest, **{n: line(t) for n, line in lines.items()})) for t in np.arange(times_[0], times_[-1], step).tolist() + [times_[-1]]]
+    return arm_keys(m, side, [k for k in keys if k[1] is None] + dense, **kw)
 
 
 def track(keys, t, freq=4.0, damp=0.9):

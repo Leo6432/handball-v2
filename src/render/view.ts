@@ -27,10 +27,14 @@ import { Recorder } from './view/recorder';
 import { standInAnimations, standInArena, standInFactory, standInPost } from './view/standins';
 
 const modules = import.meta.glob(['./arena/index.ts', './post/index.ts', './characters/factory.ts', './anim/animator.ts']);
+const standing = new Set<string>();
 const use = async <T>(path: string, name: string, stand: T): Promise<T> => {
   const off = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('standins') ?? '' : '';
-  if (!modules[path] || off.split(',').some((o) => o && path.includes(o))) return stand;
-  try { return ((await modules[path]()) as Record<string, T>)[name] ?? stand; } catch (e) { console.warn('stand-in for', path, e); return stand; }
+  if (modules[path] && !off.split(',').some((o) => o && path.includes(o))) {
+    try { const real = ((await modules[path]()) as Record<string, T>)[name]; if (real) { standing.delete(name); return real; } } catch (e) { console.warn('stand-in for', path, e); }
+  }
+  standing.add(name);
+  return stand;
 };
 
 /** exposure of the broadcast cameras, seconds: length of the blur of the ball */
@@ -64,6 +68,7 @@ class View implements GameView {
   private readonly director: Director;
   private readonly recorder = new Recorder(12);
   private readonly markers = new Markers();
+  readonly standing = standing;
   private readonly overlay = new Overlay();
   private readonly governor = new Governor();
   private readonly gpu: GpuClock;

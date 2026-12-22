@@ -70,7 +70,7 @@ def foot_bias(m, quiet=0.12):
         near = low < np.percentile(low, 2) + 0.05
         lim = max(quiet, np.percentile(v[near], 15))
         ok = near & (v <= lim)
-        psi, phi, rho = split(W[ok][:, i])
+        _, phi, rho = split(W[ok][:, i])
         out[s] = qinv(join(0, np.median(phi), np.median(rho)))
         out[s + "_angles"] = (float(np.median(phi)), float(np.median(rho)))
     return out

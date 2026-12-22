@@ -112,7 +112,7 @@ function createWorld(config: MatchConfig): World {
     config, rng, tick: 0, time: 0, phase: Phase.Intro, phaseT: 0, live: false, possession: -1,
     clock: { period: 1, seconds: 0, length: RULES.half, running: false, rate: RULES.half / config.halfSeconds },
     restart: null,
-    attack: { side: -1, t: 0, quiet: 0, passes: 0, passive: 0, fast: false, chain: [], passer: -1, passAt: 0 },
+    attack: { side: -1, t: 0, quiet: 0, passes: 0, passive: 0, fast: false, chain: [], holder: -1, passer: -1, passAt: 0 },
     signals: { goal: 0, out: '', outX: 0, outZ: 0, frame: false, floor: 0 },
     firstThrow: rng.chance(0.5) ? 0 : 1, halfScore: [0, 0],
     teams, athletes, ball: createBall(), fetcher: -1, shot: null, flights: 0, contacts: [], touching: 0,

@@ -1,6 +1,5 @@
 /** Memory of the brain of a team: what the seven players must agree on. */
-import { DT } from '../../shared/constants';
-import { COURT } from '../../shared/constants';
+import { COURT, DT } from '../../shared/constants';
 import { depthOf, widthOf } from '../../shared/court';
 import { damp } from '../../shared/math';
 import type { Side } from '../../shared/types';
@@ -15,6 +14,9 @@ export interface TeamPlan {
   way: 1 | -1;
   /** attack: the players have reached their places, the positional play can start */
   settled: boolean;
+  /** attack: World.time until which the team organises itself far from the defence, then until which it plays at speed */
+  calm: number;
+  play: number;
   /** width of the ball, smoothed: the shapes slide with it, in the axes of the attackers */
   ballWidth: number;
   /** defence: marks[index] = slot of the opponent looked after by the defender `index`, -1 = none */
@@ -26,7 +28,7 @@ export interface TeamPlan {
 }
 
 export const createPlan = (): TeamPlan =>
-  ({ next: -1, way: 1, settled: false, ballWidth: 0, marks: [-1, -1, -1, -1, -1, -1, -1], line: [], press: -1 });
+  ({ next: -1, way: 1, settled: false, calm: 0, play: 0, ballWidth: 0, marks: [-1, -1, -1, -1, -1, -1, -1], line: [], press: -1 });
 
 /** depth (metres to the goal line that is attacked) and width (to the right of the attackers), for the attack of `side` */
 export const depthFor = (w: World, side: Side, x: number) => depthOf(x, w.teams[side].dir);
@@ -61,12 +63,29 @@ export function updatePlan(w: World, side: Side): void {
   p.press = presser(w, p, side);
 }
 
-/** four of the five court players without the ball are in the last fourteen metres, or the attack lasts long enough */
+/** Rhythm of the positional attack: everybody takes his place, a short rest to choose a play, the play itself, and again. */
 function settle(w: World, p: TeamPlan, side: Side): void {
-  if (p.settled || w.attack.fast) return;
-  let near = 0;
-  for (const a of courtPlayers(w, side)) if (a.goalD < 13.5) near++;
-  p.settled = near >= 5 || w.attack.t > 9;
+  if (w.attack.fast) return;
+  if (!p.settled) {
+    let near = 0;
+    for (const a of courtPlayers(w, side)) if (a.goalD < 13.5) near++;
+    p.settled = near >= 5 || w.attack.t > 9;
+    if (p.settled) p.play = w.time;
+  }
+  if (p.settled && w.time >= p.play) rest(w, side, 1);
+}
+
+/** The team slows down for a moment, `share` of the usual time, before its next play. */
+export function rest(w: World, side: Side, share: number): void {
+  const p = w.plans[side], slow = 1.5 - w.teams[side].tactics.tempo;
+  p.calm = w.time + w.rng.range(1.2, 4) * slow * share;
+  p.play = p.calm + w.rng.range(6, 11);
+}
+
+/** Does the team play at speed now? In a hurry it does not rest. */
+export function playing(w: World, side: Side): boolean {
+  const p = w.plans[side];
+  return w.attack.fast || (p.settled && w.time > p.calm) || w.attack.passive > 0 || (w.clock.length - w.clock.seconds) / w.clock.rate < 8;
 }
 
 const ahead = { x: 0, z: 0 };

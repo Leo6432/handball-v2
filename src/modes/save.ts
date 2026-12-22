@@ -109,7 +109,12 @@ export function openSaves(storage: TextStorage | null = deviceStorage()): Saves 
   const infoOf = (slot: number): SaveInfo | null => {
     const text = get(slot);
     if (!text) return null;
-    try { return { ...(JSON.parse(text.slice(0, text.indexOf('\n'))) as SaveInfo), slot }; } catch { return null; }
+    try {
+      const info = JSON.parse(text.slice(0, text.indexOf('\n'))) as unknown;
+      return isInfo(info) ? { ...info, slot } : null;
+    } catch {
+      return null;
+    }
   };
   const slots = Array.from({ length: SAVE_SLOTS }, (_, i) => i + 1);
   return {
@@ -131,7 +136,8 @@ export function openSaves(storage: TextStorage | null = deviceStorage()): Saves 
     remove(slot) {
       try { store.removeItem(key(slot)); } catch { /* the slot could not be written either: nothing to remove */ }
     },
-    free: () => slots.find((slot) => get(slot) === null) ?? null,
+    // a slot that cannot be read any more may be used again
+    free: () => slots.find((slot) => infoOf(slot) === null) ?? null,
   };
 }
 
@@ -154,6 +160,10 @@ const isScore = (v: unknown) => isList(v, isCount) && v.length === 2;
 const maybe = (v: unknown, test: (v: unknown) => boolean) => v === undefined || test(v);
 const FORMATS: readonly unknown[] = ['league', 'starligue', 'ehfcl', 'worlds'] satisfies FormatId[];
 
+const isUser = (u: unknown): u is CompetitionUser => isObject(u) && isText(u.name) && isText(u.team);
+const isInfo = (v: unknown): v is SaveInfo => isObject(v) && [v.league, v.name, v.season, v.progress].every(isText) && FORMATS.includes(v.format)
+  && [v.savedAt, v.edition, v.day, v.days].every(isCount) && isList(v.users, isUser);
+
 function check(value: unknown, db: Database): Loaded {
   if (isObject(value) && isCount(value.v) && value.v > VERSION) return { ok: false, error: NEWER };
   if (!isCompetition(value)) return { ok: false, error: DAMAGED };
@@ -174,7 +184,7 @@ function isCompetition(c: unknown): c is Competition {
   const isTeam = (v: unknown): v is string => typeof v === 'string' && Object.hasOwn(rosters, v);
   const isPlace = (v: unknown): v is string | null => v === null || isTeam(v);
   if (!isObject(options) || !isCount(options.difficulty) || options.difficulty > 4 || !isCount(options.halfSeconds)) return false;
-  if (!Array.isArray(users) || !users.every((u) => isObject(u) && isText(u.name) && isTeam(u.team))) return false;
+  if (!isList(users, isUser) || !users.every((u) => isTeam(u.team))) return false;
   if (!isObject(lineups) || !Object.entries(lineups).every(([id, l]) => isTeam(id) && isObject(l))) return false;
   if (!Array.isArray(history) || !history.every((h) => isObject(h) && isText(h.season) && isText(h.champion) && Array.isArray(h.users))) return false;
 

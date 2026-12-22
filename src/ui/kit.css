@@ -829,12 +829,14 @@
 
 /* the card: the player stands in a corner of the goal area, cut by its line */
 .k-pc {
-  --arc: 2rem;
+  /* unit of the whole card: change it to make the card bigger or smaller */
+  --u: 1rem;
+  --arc: calc(var(--u) * 2);
   position: relative;
   display: grid;
-  grid-template-columns: 3.75rem 1fr;
-  width: 13rem;
-  font-size: 1rem;
+  grid-template-columns: calc(var(--u) * 3.75) 1fr;
+  width: calc(var(--u) * 13);
+  font-size: calc(var(--u) * 1);
   text-align: left;
   border-radius: var(--r) var(--r) var(--arc) var(--r);
   background: var(--card);
@@ -850,32 +852,32 @@
   display: grid;
   justify-items: start;
   align-content: start;
-  gap: 0.3125rem;
-  padding: 0.75rem 0 0 0.75rem;
+  gap: calc(var(--u) * 0.3125);
+  padding: calc(var(--u) * 0.75) 0 0 calc(var(--u) * 0.75);
   z-index: 1;
 }
 .k-pc-side > b {
-  font-size: 3.5rem;
+  font-size: calc(var(--u) * 3.5);
   letter-spacing: -0.02em;
 }
 .k-pc-side > abbr {
-  font-size: 1rem;
+  font-size: calc(var(--u) * 1);
   font-weight: 700;
   font-stretch: 80%;
   line-height: 1;
   text-decoration: none;
 }
 .k-pc .k-portrait {
-  height: 9.25rem;
+  height: calc(var(--u) * 9.25);
   background: var(--card-zone);
   border-bottom-left-radius: 100%;
-  box-shadow: inset 0.1875rem -0.1875rem 0 var(--card-line);
+  box-shadow: inset calc(var(--u) * 0.1875) calc(var(--u) * -0.1875) 0 var(--card-line);
   overflow: visible;
 }
 .k-pc .k-portrait > img {
   position: absolute;
   right: 0;
-  bottom: 0.1875rem;
+  bottom: calc(var(--u) * 0.1875);
   width: 122%;
   max-width: none;
 }
@@ -890,9 +892,9 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5625rem 0.75rem 0.375rem;
-  font-size: 1.5rem;
+  gap: calc(var(--u) * 0.5);
+  padding: calc(var(--u) * 0.5625) calc(var(--u) * 0.75) calc(var(--u) * 0.375);
+  font-size: calc(var(--u) * 1.5);
   line-height: 1;
 }
 .k-pc-name > span {
@@ -903,7 +905,7 @@
 }
 .k-pc-name > i {
   font-style: normal;
-  font-size: 1.25rem;
+  font-size: calc(var(--u) * 1.25);
   color: var(--card-soft);
 }
 .k-pc-stats {
@@ -911,18 +913,18 @@
   display: grid;
   grid-template-columns: repeat(6, auto);
   justify-content: space-between;
-  padding: 0 0.875rem 0.75rem 0.75rem;
+  padding: 0 calc(var(--u) * 0.875) calc(var(--u) * 0.75) calc(var(--u) * 0.75);
 }
 .k-pc-stats > span {
   display: grid;
   justify-items: center;
-  gap: 0.0625rem;
+  gap: calc(var(--u) * 0.0625);
 }
 .k-pc-stats b {
-  font-size: 1.1875rem;
+  font-size: calc(var(--u) * 1.1875);
 }
 .k-pc-stats small {
-  font-size: 0.6875rem;
+  font-size: calc(var(--u) * 0.6875);
   font-weight: 600;
   font-stretch: 78%;
   line-height: 1.1;
@@ -930,7 +932,7 @@
 }
 @media (hover: hover) {
   button.k-pc:hover {
-    transform: translateY(-0.25rem);
+    transform: translateY(calc(var(--u) * -0.25));
   }
 }
 
@@ -1022,6 +1024,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
+  height: 2.5rem;
   padding: 0.5rem;
   background: var(--bg);
   font-size: var(--s-fine);
@@ -1034,7 +1037,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  min-height: 2rem;
+  /* the whole height of the heading can be pressed */
+  min-height: var(--tap);
+  margin-block: -0.5rem;
   font-weight: inherit;
 }
 .k-table abbr {
@@ -1053,6 +1058,12 @@
   max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* many columns on a wide screen: the name does not push the values to the other end */
+@media (min-width: 901px) {
+  .k-table--even .is-main {
+    width: 20%;
+  }
 }
 .k-table th:first-child,
 .k-table td:first-child {
@@ -1100,4 +1111,26 @@
 }
 @media (max-width: 900px) {
   .hide-m { display: none; }
+}
+
+/* ---------------- colours ---------------- */
+.k-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.k-swatches > button {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  color: var(--line);
+  background: var(--c);
+  border-radius: var(--r);
+  box-shadow: inset 0 0 0 1px rgb(10 19 21 / 0.25);
+}
+.k-swatches > button svg {
+  padding: 0.125rem;
+  background: var(--ink);
+  border-radius: 50%;
 }

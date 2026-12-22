@@ -19,7 +19,7 @@ import { layUpper } from './actions';
 import type { Locomotion } from './locomotion';
 import { solveLimb } from './ik';
 import { Passage } from './inertia';
-import { copy4, ease, identity, qAxis, qBetween, qInvMul, qMul, qPow, qRotate, qTwist, qUnrotate, qMulInv, ramp, softPlus, spring, vec } from './quat';
+import { copy4, ease, identity, qAxis, qBetween, qInvMul, qMul, qPow, qRotate, qTwist, qUnrotate, qMulInv, ramp, softClamp, softPlus, spring, vec } from './quat';
 import type { Root } from './root';
 
 /** what a hand is doing: a change of number starts a transition */
@@ -47,7 +47,7 @@ class Arm {
   reset() { this.task = this.last = Task.None; this.w = this.turn = 0; this.wanted.fill(0); this.used.reset(); }
 }
 
-const a = vec(3), b = vec(3), c = vec(3), q = identity(1), r = identity(1), local = identity(1), twist = identity(1), swing = identity(1);
+const a = vec(3), b = vec(3), b3 = vec(3), c = vec(3), q = identity(1), r = identity(1), local = identity(1), twist = identity(1), swing = identity(1);
 
 export class Hands {
   readonly arms = [new Arm(), new Arm()] as const;
@@ -76,8 +76,12 @@ export class Hands {
   /** the leg that goes to a low ball: side (-1 = none), place of the ball in the frame of the player (left, up, ahead) */
   foot = -1;
   readonly footGoal = vec(3);
+  /** way that the clip still gives to the hands before the key (frame of the player): only what will be missing then is corrected */
+  private lead: Float64Array | null = null;
   /** difference between the ball and what the goalkeeper has read, x y z: [value, rate] */
   private readonly read = vec(6);
+  /** direction of the shot that he goes to meet; 1 when it is known */
+  private readonly line = vec(4);
   private readonly carryClip: Clip;
   private readonly carryTwo: Clip;
   private readonly bounceClip: Clip;
@@ -150,6 +154,7 @@ export class Hands {
     const { act } = p, toKey = p.actKey - p.actT, cy = Math.cos(root.yaw), sy = Math.sin(root.yaw), k = this.rig.scale;
     for (const s of this.arms) { s.task = Task.None; s.w = 0; s.turn = 0; }
     this.foot = -1;
+    this.lead = layer.active && !layer.keyed ? layer.palmLead : null;
     qAxis(this.rootQ, 0, 0, 1, 0, Math.PI / 2 - root.yaw);
     let wantTwist = 0, throwing = false;
 
@@ -214,7 +219,7 @@ export class Hands {
     /* throw: the ball leaves the hand exactly where the simulation lets it go */
     if ((isPass(act) || isShot(act)) && toKey > 0) {
       throwing = true;
-      const h = HAND_AT_KEY[act], w = ease(1 - toKey / Math.min(0.17, Math.max(0.08, p.actKey * 0.8)));
+      const h = HAND_AT_KEY[act], w = ease(1 - toKey / Math.min(0.24, Math.max(0.08, p.actKey * 0.9)));
       if (h && p.ball) {
         const side = left ? -1 : 1, f = h[0] * k, s = h[2] * k * side;
         // where the body will be at the key: the point moves with it
@@ -238,7 +243,7 @@ export class Hands {
     }
 
     /* goalkeeper: the limb on the side of the ball touches it at the key */
-    if (act === Act.Save && toKey > 0) this.save(p, ctx, point, cy, sy, k, toKey, dt);
+    if (act === Act.Save && toKey > 0 && layer.active) this.save(p, ctx, layer, point, cy, sy, k, toKey, dt);
 
     /* one hand goes to the ball of the opponent, or to a pass */
     if (act === Act.Steal && toKey > 0) {
@@ -284,24 +289,37 @@ export class Hands {
   }
   private partner: PlayerFrame | null = null;
 
-  private save(p: PlayerFrame, ctx: AnimContext, point: (s: Arm, t: Task, x: number, y: number, z: number, w: number) => void, cy: number, sy: number, k: number, toKey: number, dt: number) {
+  private save(p: PlayerFrame, ctx: AnimContext, layer: ActionLayer, point: (s: Arm, t: Task, x: number, y: number, z: number, w: number) => void, cy: number, sy: number, k: number, toKey: number, dt: number) {
     const v = p.actVar, w = ease(1 - toKey / Math.max(0.1, p.actKey));
     let x = p.tx, y = p.ty, z = p.tz;
     if (Math.hypot(x - p.x, z - p.z) > 2.2) return;
     // the simulation gives what the goalkeeper has read; the last instants belong to the real ball when he is right
-    const b = ctx.ball, r = this.read;
-    const ex = b.x + b.vx * toKey - x, ey = b.y + b.vy * toKey - y, ez = b.z + b.vz * toKey - z;
-    const trust = b.shot ? 1 - ramp(Math.hypot(ex, ey, ez), 0.1, 0.35) : 0;
-    if (p.actT < 0.03) r.fill(0);
-    spring(r, 0, ex * trust, 40, dt); spring(r, 2, ey * trust, 40, dt); spring(r, 4, ez * trust, 40, dt);
+    const b = ctx.ball, r = this.read, line = this.line, speed = Math.hypot(b.vx, b.vy, b.vz);
+    if (p.actT < 0.03) { r.fill(0); line[0] = -cy; line[1] = 0; line[2] = -sy; line[3] = 0; }
+    // once touched, the ball goes elsewhere: the hands stay where they have met it
+    if (b.shot && speed > 4 && (p.x - b.x) * b.vx + (p.z - b.z) * b.vz > 0) {
+      const vx = b.vx / speed, vy = b.vy / speed, vz = b.vz / speed, far = (x - b.x) * vx + (y - b.y) * vy + (z - b.z) * vz;
+      const ex = b.x + vx * far - x, ey = b.y + vy * far - y, ez = b.z + vz * far - z, trust = 1 - ramp(Math.hypot(ex, ey, ez), 0.1, 0.35);
+      spring(r, 0, ex * trust, 40, dt); spring(r, 2, ey * trust, 40, dt); spring(r, 4, ez * trust, 40, dt);
+      const f = line[3] ? 1 - Math.exp(-40 * dt) : 1;
+      line[0] += (vx - line[0]) * f; line[1] += (vy - line[1]) * f; line[2] += (vz - line[2]) * f; line[3] = 1;
+    }
+    const ux = line[0], uy = line[1], uz = line[2];
     x += r[0]; y += r[2]; z += r[4];
     const dx = x - p.x, dz = z - p.z, side = dx * sy - dz * cy; // + = to his left
     const reachLeft = v === SaveVar.HighLeft || v === SaveVar.MidLeft || v === SaveVar.LowLeft ? 1 : v === SaveVar.HighRight || v === SaveVar.MidRight || v === SaveVar.LowRight ? 0 : -1;
-    if (v === SaveVar.Body || v === SaveVar.LowCentre) {
-      for (const s of this.arms) point(s, Task.Save, x, Math.max(y, 0.2), z, w);
+    const both = v === SaveVar.Body || v === SaveVar.LowCentre, s = reachLeft >= 0 ? (reachLeft === 1 ? 0 : 1) : side > 0 ? 0 : 1;
+    // the ball comes along its line and can be met anywhere on it: nearest point to the palm of the clip at its key (middle of both palms for
+    // the body), so the hands stay where the gesture has them, in front of him
+    const key = layer.palmKey;
+    if (both) for (let i = 0; i < 3; i++) b3[i] = (key[i] + key[i + 3]) / 2; else for (let i = 0; i < 3; i++) b3[i] = key[s * 3 + i];
+    qRotate(a, 0, this.rootQ, 0, b3[0], b3[1], b3[2]);
+    const early = clamp(-((p.x + a[0] - x) * ux + (p.y + a[1] - y) * uy + (p.z + a[2] - z) * uz), -0.1, 0.6);
+    x -= ux * early; y -= uy * early; z -= uz * early;
+    if (both) {
+      for (const arm of this.arms) point(arm, Task.Save, x, Math.max(y, 0.2), z, w);
       return;
     }
-    const s = reachLeft >= 0 ? (reachLeft === 1 ? 0 : 1) : side > 0 ? 0 : 1;
     const low = v === SaveVar.LowLeft || v === SaveVar.LowRight;
     if (!low) { point(this.arms[s], Task.Save, x, y, z, w); return; }
     // on the floor the foot closes the corner and the hand is above it
@@ -309,7 +327,15 @@ export class Hands {
     point(this.arms[s], Task.Save, x, above, z, w * (0.35 + 0.65 * ramp(y, 0.12, 0.4)));
     this.foot = s;
     this.arms[s].reach = w;
-    this.footGoal[0] = side; this.footGoal[1] = y; this.footGoal[2] = dx * cy + dz * sy;
+    this.footGoal[0] = (x - p.x) * sy - (z - p.z) * cy; this.footGoal[1] = y; this.footGoal[2] = (x - p.x) * cy + (z - p.z) * sy;
+  }
+
+  /** a = where the palm must be now to be on its goal at the key instant, if the clip does the rest */
+  private aim(s: number) {
+    const u = this.arms[s], l = this.lead;
+    if (l && (u.task === Task.Throw || u.task === Task.Catch || u.task === Task.Save || u.task === Task.Steal)) qRotate(a, 0, this.rootQ, 0, l[s * 3], l[s * 3 + 1], l[s * 3 + 2]);
+    else a.fill(0);
+    for (let k = 0; k < 3; k++) a[k] = u.goal[k] - a[k];
   }
 
   /* ---------------------------------------------------------------- help of the trunk */
@@ -317,23 +343,23 @@ export class Hands {
   /** moves the pelvis and bends the back towards the goals that the arms alone cannot reach; `most` = longest shift of the pelvis */
   lean(body: Body, dt: number, most: number, bendMost: number) {
     const { p, w } = body, rig = this.rig;
-    a.fill(0);
-    let sum = 0;
+    let sum = 0, tx = 0, ty = 0, tz = 0;
     for (let s = 0; s < 2; s++) {
       const arm = this.arms[s];
       if (arm.w <= 0 || arm.task === Task.Hold || arm.task === Task.Throw || arm.task === Task.Point || arm.task === Task.Bounce) continue;
       const hand = HAND[s] * 4, i = s * 3, sh = (ARM[s] + 1) * 3;
       qRotate(b, 0, w, hand, rig.palm[i], rig.palm[i + 1], rig.palm[i + 2]);
-      const x = arm.goal[0] - b[0] - p[sh], y = arm.goal[1] - b[1] - p[sh + 1], z = arm.goal[2] - b[2] - p[sh + 2];
+      this.aim(s);
+      const x = a[0] - b[0] - p[sh], y = a[1] - b[1] - p[sh + 1], z = a[2] - b[2] - p[sh + 2];
       const d = Math.sqrt(x * x + y * y + z * z) || 1, over = softPlus(d - rig.armLength[2] * 0.9, 0.05) * arm.w;
       // too close is a problem as well: the body gives way
       const under = softPlus(rig.armLength[2] * 0.42 - d, 0.05) * arm.w;
       const m = (over - under) / d;
-      a[0] += x * m; a[1] += y * m; a[2] += z * m; sum++;
+      tx += x * m; ty += y * m; tz += z * m; sum++;
     }
-    if (sum > 1) { a[0] /= sum; a[1] /= sum; a[2] /= sum; }
+    if (sum > 1) { tx /= sum; ty /= sum; tz /= sum; }
     // in the frame of the player, smoothed: the goal is reached because the arm does the rest
-    qUnrotate(b, 0, this.rootQ, 0, a[0], a[1], a[2]);
+    qUnrotate(b, 0, this.rootQ, 0, tx, ty, tz);
     const flat = Math.hypot(b[0], b[2]);
     const k = flat > 1e-6 ? Math.min(flat * 0.5, most) / flat : 0;
     const active = sum > 0 ? 24 : 8;
@@ -385,15 +411,20 @@ export class Hands {
       const sh = (ARM[s] + 1) * 3, near = rig.armLength[2] * 0.42;
       const gx = x - pos[sh], gy = y - pos[sh + 1], gz = z - pos[sh + 2], close = near - Math.sqrt(gx * gx + gy * gy + gz * gz);
       if (close > -0.06) {
-        const ox = pos[h * 3] - pos[sh], oy = pos[h * 3 + 1] - pos[sh + 1], oz = pos[h * 3 + 2] - pos[sh + 2];
-        const m = softPlus(close, 0.06) / Math.max(0.05, Math.sqrt(ox * ox + oy * oy + oz * oz));
+        const ox = pos[h * 3] - pos[sh], oy = pos[h * 3 + 1] - pos[sh + 1], oz = pos[h * 3 + 2] - pos[sh + 2], d = Math.sqrt(ox * ox + oy * oy + oz * oz);
+        const m = Math.max(0, softPlus(close, 0.06) - softPlus(near - d, 0.06)) / Math.max(0.05, d);
         x += ox * m; y += oy * m; z += oz * m;
       }
       const move = Math.abs(x - pos[h * 3]) + Math.abs(y - pos[h * 3 + 1]) + Math.abs(z - pos[h * 3 + 2]);
       if (move > 1e-5 || turned > 1e-5) {
+        // the bend that the wrist already has in the pose is always allowed
+        qInvMul(local, 0, w, (h - 1) * 4, w, h * 4);
+        qTwist(twist, 0, local, 0, rig.axis[(h - 1) * 3], rig.axis[(h - 1) * 3 + 1], rig.axis[(h - 1) * 3 + 2]);
+        qMulInv(swing, 0, local, 0, twist, 0);
+        const bent = turned > 1e-5 ? 0 : 2 * Math.acos(Math.min(1, Math.abs(swing[3])));
         this.shoulder(body, s, x, y, z);
         solveLimb(body, ARM[s] + 1, x, y, z);
-        this.wrist(body, s, x, y, z);
+        this.wrist(body, s, x, y, z, bent);
       }
     }
 
@@ -447,8 +478,14 @@ export class Hands {
     } else u.wanted[3] = u.wanted[4] = u.wanted[5] = 0;
     const v = u.task === Task.Contact ? rig.palmCentre : rig.palm;
     qRotate(b, 0, q, 0, v[i], v[i + 1], v[i + 2]);
-    const x = (u.goal[0] - b[0] - p[h * 3]) * u.w, y = (u.goal[1] - b[1] - p[h * 3 + 1]) * u.w, z = (u.goal[2] - b[2] - p[h * 3 + 2]) * u.w;
-    qUnrotate(u.wanted, 0, rootQ, 0, x, y, z);
+    this.aim(s);
+    let x = a[0] - b[0] - p[h * 3], y = a[1] - b[1] - p[h * 3 + 1], z = a[2] - b[2] - p[h * 3 + 2];
+    if (u.task === Task.Throw) {
+      // the gesture comes first: beyond this the ball itself makes the last centimetres
+      const d = Math.sqrt(x * x + y * y + z * z), m = d > 1e-6 ? softClamp(d, 0.24 * rig.scale) / d : 0;
+      x *= m; y *= m; z *= m;
+    }
+    qUnrotate(u.wanted, 0, rootQ, 0, x * u.w, y * u.w, z * u.w);
   }
 
   /** c = way out of the trunk for a hand at (x, y, z) */
@@ -476,11 +513,12 @@ export class Hands {
     c[1] = 0;
   }
 
-  /** the shoulder goes with an arm that is stretched far */
+  /** the shoulder goes with an arm that must reach further than in the pose */
   private shoulder(body: Body, s: number, x: number, y: number, z: number) {
-    const { p, w } = body, cl = ARM[s], sh = cl + 1, rig = this.rig;
+    const { p, w } = body, cl = ARM[s], sh = cl + 1, rig = this.rig, e = HAND[s] * 3, most = rig.armLength[2] * 0.9;
     const dx = x - p[sh * 3], dy = y - p[sh * 3 + 1], dz = z - p[sh * 3 + 2];
-    const d = Math.sqrt(dx * dx + dy * dy + dz * dz), far = softPlus(d - rig.armLength[2] * 0.9, 0.05);
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz), pose = Math.hypot(p[e] - p[sh * 3], p[e + 1] - p[sh * 3 + 1], p[e + 2] - p[sh * 3 + 2]);
+    const far = softPlus(d - most, 0.05) - softPlus(pose - most, 0.05);
     if (far <= 1e-5) return;
     const ox = p[sh * 3] - p[cl * 3], oy = p[sh * 3 + 1] - p[cl * 3 + 1], oz = p[sh * 3 + 2] - p[cl * 3 + 2];
     const g = Math.min(0.06 * rig.scale, far * 0.7) / d;
@@ -493,14 +531,14 @@ export class Hands {
   }
 
   /** limits of the wrist: beyond, the hand follows the forearm and the arm is solved again */
-  private wrist(body: Body, s: number, x: number, y: number, z: number) {
+  private wrist(body: Body, s: number, x: number, y: number, z: number, bent: number) {
     const { w } = body, fore = ARM[s] + 2, h = HAND[s], ax = this.rig.axis, f = fore * 3;
     qInvMul(local, 0, w, fore * 4, w, h * 4);
     qTwist(twist, 0, local, 0, ax[f], ax[f + 1], ax[f + 2]);
     qMulInv(swing, 0, local, 0, twist, 0);
-    const angle = 2 * Math.acos(Math.min(1, Math.abs(swing[3]))), most = 1.15;
-    if (angle <= most * 0.8) return;
-    const allowed = most * 0.8 + most * 0.2 * (1 - Math.exp(-(angle - most * 0.8) / (most * 0.2)));
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(swing[3]))), free = Math.max(0.92, bent), soft = 0.23;
+    if (angle <= free) return;
+    const allowed = free + soft * (1 - Math.exp(-(angle - free) / soft));
     // the palm stays on its point: the wrist moves instead
     const i = s * 3, m = this.rig.palm;
     qRotate(a, 0, w, h * 4, m[i], m[i + 1], m[i + 2]);

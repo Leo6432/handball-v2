@@ -4,6 +4,7 @@
  */
 import { ACTIONS, Act, isDown, isPass, isShot } from '../shared/actions';
 import { COURT, GRAVITY } from '../shared/constants';
+import { goalDistance } from '../shared/court';
 import { angleDiff, clamp } from '../shared/math';
 import { feintKey, stealKey, tackleKey } from './duel';
 import { catchKey, handOnPass, pickupKey } from './hands';
@@ -140,7 +141,6 @@ function start(w: World, a: Athlete, r: ActRequest): boolean {
     case 'feint':
       if (!mine || !bodyFree(a)) return false;
       startAct(a, r.act, { req: r });
-      a.steps += r.act === Act.FeintShot ? 0 : 1;
       return true;
     case 'block':
       if (!bodyFree(a)) return false;
@@ -209,9 +209,17 @@ function startShot(w: World, a: Athlete, r: ShotRequest): boolean {
     const jumps = ACTIONS[r.act].up !== undefined;
     startAct(a, r.act, { req: r, variant: a.slot % 2, scale: jumps ? jumpScale(r.act, a.skill.jump * JUMP_SHARE(r.act)) : 1 });
     a.actLast = jumps ? Math.min(a.actKey + TUNING.shot.hang, a.actDown - TUNING.shot.beforeLanding) : a.actKey + 0.5;
+    if (jumps) a.actT = a.actUp - Math.min(a.actUp, timeToLine(w, a));
   }
   a.tx = w.teams[a.side].dir * COURT.halfLength; a.ty = r.y; a.tz = r.z;
   return true;
+}
+
+/** Seconds before his feet touch the goal area at the present speed: the take-off cannot wait longer. */
+function timeToLine(w: World, a: Athlete): number {
+  const end = w.teams[a.side].dir, d = goalDistance(a.x, a.z, end);
+  const closing = (d - goalDistance(a.x + a.vx * 0.05, a.z + a.vz * 0.05, end)) / 0.05;
+  return closing < 0.5 ? 9 : Math.max(0.03, (d - COURT.goalArea - 0.05) / closing);
 }
 
 /** a diving shot stays low, a wing and a back jump as high as they can */

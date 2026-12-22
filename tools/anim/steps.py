@@ -7,7 +7,7 @@ import numpy as np
 import feet
 import layers as L
 import rig
-from rig import IDX, NB, REST, qinv, qmul, qnorm
+from rig import IDX, NB, qinv, qmul, qnorm
 
 from retarget import Motion
 

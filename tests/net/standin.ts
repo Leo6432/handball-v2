@@ -76,6 +76,7 @@ export class StandInMatch implements IMatch {
     f.clock.running = f.phase === Phase.Play;
     if (f.clock.running) this.play(inputs);
     this.move(inputs);
+    this.collide();
     this.ball();
     f.referees.forEach((r, i) => {
       r.vx = Math.sin(f.tick / 90 + i) * 3; r.vz = 0; r.x += r.vx * DT; r.z = i ? -9 : 9; r.yaw = wrapAngle(f.tick / 200);
@@ -175,6 +176,17 @@ export class StandInMatch implements IMatch {
       } else if (rng.chance(0.004)) this.act(p, rng.pick(ACTS));
       p.contact = rng.chance(0.002) ? rng.int(14) : rng.chance(0.05) ? -1 : p.contact;
       if (rng.chance(0.7)) { p.lx = f.ball.x; p.ly = f.ball.y; p.lz = f.ball.z; } else { p.lx = p.x + 3; p.ly = 1.6; p.lz = p.z + 1; }
+    }
+  }
+
+  /** two bodies never overlap, as in the engine */
+  private collide(): void {
+    const { players } = this.frame;
+    for (let i = 0; i < 14; i++) for (let j = i + 1; j < 14; j++) {
+      const p = players[i], q = players[j], dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+      if (!p.on || !q.on || d > 0.6 || d < 1e-6) continue;
+      const k = Math.min(0.6 - d, 0.06) / d / 2;
+      p.x += dx * k; p.z += dz * k; q.x -= dx * k; q.z -= dz * k;
     }
   }
 

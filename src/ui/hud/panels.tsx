@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { CameraMode, Settings } from '../../shared/contracts';
 import type { MatchResult, Side } from '../../shared/types';
-import { Button, Confirm, FocusScope, Icon, Segmented, Slider, Tabs, TeamCrest, Toggle, cx, uiSound } from '../kit';
+import { Button, Confirm, FocusScope, Icon, Segmented, Slider, Tabs, TeamCrest, Toggle, arcPath, cx, freeThrowPath, uiSound } from '../kit';
 import { NB } from '../lib/format';
 import { LineupEditor } from '../lineup';
 import { staminaOf, unavailable } from './desk';
@@ -19,18 +19,20 @@ const LABELS: Record<TabName, string> = { team: 'Équipe', story: 'Résumé', st
 
 /* ---------------- frame of the three panels ---------------- */
 
-function Sheet({ model, name, title, note, tabs, first, big, foot, onBack, onPause }: { model: HudModel; name: string; title: ComponentChildren; note?: ComponentChildren; tabs: readonly TabName[]; first?: TabName; big?: boolean; foot: ComponentChildren; onBack?: () => void; onPause?: () => void }) {
-  const [tab, setTab] = useState<TabName>(first ?? tabs[0]);
-  const narrow = tab === 'image' || tab === 'sound';
+/** the bar of the score and the tabs never move; under it the page ends where its content ends, and the match stays visible behind */
+function Sheet({ model, name, head, tabs, big, foot, onBack, onPause }: { model: HudModel; name: string; head: ComponentChildren; tabs: readonly TabName[]; big?: boolean; foot: ComponentChildren; onBack?: () => void; onPause?: () => void }) {
+  const [tab, setTab] = useState<TabName>(tabs[0]);
   return (
-    <FocusScope class={cx('h-sheet on-floor', big && 'h-sheet--big', narrow && 'is-narrow')} data-solid role="dialog" aria-modal="true" aria-label={name} onBack={onBack} onPause={onPause}>
-      <header class="h-sheet-head"><Score model={model} big={big} />{title}{note && <p class="h-sheet-note t-label"><Icon name="info" size="1.125rem" />{note}</p>}</header>
-      <Tabs class="h-sheet-tabs k-scroll-x" compact label={name} value={tab} onChange={setTab} items={tabs.map((id) => ({ id, label: LABELS[id] }))} />
-      <div class={cx('h-sheet-body', tab !== 'team' && 'k-scroll')} key={tab} data-tab={tab}><Content model={model} tab={tab} /></div>
+    <FocusScope class={cx('h-sheet on-floor', big && 'h-sheet--big')} data-solid data-tab={tab} role="dialog" aria-modal="true" aria-label={name} onBack={onBack} onPause={onPause}>
+      <header class="h-sheet-head">{head}</header>
+      <div class="h-sheet-tabs"><Tabs class="k-scroll-x" compact label={name} value={tab} onChange={setTab} items={tabs.map((id) => ({ id, label: LABELS[id] }))} /></div>
+      <div class={cx('h-sheet-body', tab !== 'team' && 'k-scroll')} key={tab}><Content model={model} tab={tab} /></div>
       <footer class="h-sheet-foot">{foot}</footer>
     </FocusScope>
   );
 }
+
+const Note = ({ children }: { children: ComponentChildren }) => <p class="h-sheet-note t-label"><Icon name="info" size="1.125rem" />{children}</p>;
 
 function Content({ model, tab }: { model: HudModel; tab: TabName }) {
   const { session, view } = model.ctx;
@@ -47,17 +49,33 @@ function Content({ model, tab }: { model: HudModel; tab: TabName }) {
   }
 }
 
-/** the two teams and the score, on the line of the title */
-function Score({ model, big }: { model: HudModel; big?: boolean }) {
+/** the two teams and the score, on one line */
+function Score({ model }: { model: HudModel }) {
   const { config, frame } = model.ctx.session;
   if (config.mode !== 'match' && config.mode !== 'shootout') return null;
-  const team = (side: Side) => {
-    const { team: t } = config.teams[side];
-    return <span class={`h-sl-team h-sl-team--${side}`}><TeamCrest team={t} size={big ? '3.25rem' : '2rem'} /><b class="t-name t-cut">{big ? t.name : t.abbr}</b></span>;
-  };
+  const team = (side: Side) => <span class={`h-sl-team h-sl-team--${side}`}><TeamCrest team={config.teams[side].team} size="2rem" /><b class="t-name">{config.teams[side].team.abbr}</b></span>;
   return (
-    <div class={cx('h-sl', big && 'h-sl--big')}>
+    <div class="h-sl">
       {team(0)}<strong class="t-num" aria-label={`${frame.teams[0].score} à ${frame.teams[1].score}`}><span>{frame.teams[0].score}</span><i /><span>{frame.teams[1].score}</span></strong>{team(1)}
+    </div>
+  );
+}
+
+/** end of the court seen from above, at its real proportions: the score is in the goal area, the two teams on the wings */
+function Hero({ model, title, detail, note, beaten }: { model: HudModel; title: string; detail: string; note: string; beaten: Side | -1 }) {
+  const { config, frame } = model.ctx.session;
+  const team = (side: Side) => <span class={`h-hero-team h-hero-team--${side}`}><TeamCrest team={config.teams[side].team} size="var(--crest)" /><b class="t-name">{config.teams[side].team.name}</b></span>;
+  const goals = (side: Side) => <span class={beaten === side ? 'is-beaten' : undefined}>{frame.teams[side].score}</span>;
+  return (
+    <div class="h-hero">
+      <svg viewBox="-18 -.5 36 7.2" aria-hidden="true">
+        <path d={`${arcPath(6)}Z`} fill="var(--area)" />
+        <g fill="none" stroke="var(--line)" stroke-width=".1"><path d="M-10 6.7V0H10V6.7" /><path d={arcPath(6)} stroke-width=".13" /><path d={freeThrowPath} stroke-dasharray=".42 .42" /></g>
+      </svg>
+      <div class="h-hero-when"><h1 class="t-title">{title}</h1>{detail && <p class="t-label t-soft">{detail}</p>}{note && <Note>{note}</Note>}</div>
+      {team(0)}
+      <strong class="h-hero-score t-num" aria-label={`${frame.teams[0].score} à ${frame.teams[1].score}`}>{goals(0)}<i />{goals(1)}</strong>
+      {team(1)}
     </div>
   );
 }
@@ -82,8 +100,11 @@ function Pause({ model }: { model: HudModel }) {
   return (
     <>
       <Sheet model={model} name="Pause" tabs={tabs} onBack={close} onPause={close}
-        title={<p class="t-label h-sheet-when">{online ? 'Menu du match' : 'Pause'}{match && <span class="t-soft">{periodLong(frame.clock.period)}, {model.state.clock.value}</span>}</p>}
-        note={model.reason.value || (online ? 'Le match continue pendant ce temps.' : '')}
+        head={<>
+          <Score model={model} />
+          <p class="t-label h-sheet-when">{online ? 'Menu du match' : 'Pause'}{match && <span class="t-soft">{periodLong(frame.clock.period)}, {model.state.clock.value}</span>}</p>
+          {(model.reason.value || online) && <Note>{model.reason.value || 'Le match continue pendant ce temps.'}</Note>}
+        </>}
         foot={<>
           <Button kind="quiet" icon="leave" class="h-leave" navKey="leave" onPress={() => leave(true)}>Quitter</Button>
           <Button kind="primary" icon="play" autofocus navKey="resume" onPress={close}>Reprendre</Button>
@@ -97,31 +118,31 @@ function Pause({ model }: { model: HudModel }) {
 const BREAK: Record<number, string> = { 1: 'Mi-temps', 2: 'Avant la prolongation', 3: 'Mi-temps de la prolongation', 4: `Avant les jets de 7${NB}m` };
 
 function Half({ model }: { model: HudModel }) {
-  const { session } = model.ctx, name = BREAK[session.frame.clock.period] ?? 'Mi-temps';
+  const { session } = model.ctx, { info } = session.config, name = BREAK[session.frame.clock.period] ?? 'Mi-temps';
   const close = () => model.close();
   return (
     <Sheet model={model} big name={name} tabs={['story', 'stats', 'players', ...(model.desks.length ? ['team' as const] : [])]} onBack={close} onPause={close}
-      title={<h1 class="t-label h-sheet-when">{name}</h1>} note={session.canPause ? '' : 'Le match reprend dans un instant.'}
+      head={<Hero model={model} title={name} detail={[info?.competition, info?.round].filter(Boolean).join(', ')} note={session.canPause ? '' : 'Le match reprend dans un instant.'} beaten={-1} />}
       foot={<Button kind="primary" icon="play" autofocus navKey="resume" onPress={close}>Reprendre le match</Button>} />
   );
 }
 
-/** « Victoire de Nantes après prolongation » */
-export function outcome(result: MatchResult, names: readonly [string, string], period: number): string {
-  if (result.winner === -1) return 'Match nul';
-  const how = result.shootout ? ` aux jets de 7${NB}m, ${result.shootout[0]}–${result.shootout[1]}` : period > 2 ? ' après prolongation' : '';
-  return `Victoire${NB}: ${names[result.winner]}${how}`;
+/** what the match is for the people of this device: « Victoire », « Défaite »; the name of the winner when both teams or nobody play here */
+export function outcome(result: MatchResult, names: readonly [string, string], period: number, sides: readonly Side[]): { title: string; detail: string } {
+  const { winner, shootout, halfScore } = result;
+  const title = winner === -1 ? 'Match nul' : sides.length === 1 ? (winner === sides[0] ? 'Victoire' : 'Défaite') : `Victoire${NB}: ${names[winner]}`;
+  const how = shootout ? `Jets de 7${NB}m${NB}: ${shootout[0]}–${shootout[1]}` : period > 2 ? 'Après prolongation' : '';
+  return { title, detail: [how, `${how ? 'mi' : 'Mi'}-temps${NB}: ${halfScore[0]}–${halfScore[1]}`].filter(Boolean).join(', ') };
 }
 
 function End({ model }: { model: HudModel }) {
   const { session } = model.ctx, { config, result, frame, net } = session;
   const quit = () => model.quit();
   if (!result) return null;
-  const names = [config.teams[0].team.name, config.teams[1].team.name] as const;
+  const { title, detail } = outcome(result, [config.teams[0].team.short, config.teams[1].team.short], frame.clock.period, model.desks.map((d) => d.side));
   return (
     <Sheet model={model} big name="Fin du match" tabs={['story', 'stats', 'players']}
-      title={<h1 class="t-label h-sheet-when">{net?.cut ? 'Match interrompu' : outcome(result, names, frame.clock.period)}<span class="t-soft">Mi-temps{NB}: {result.halfScore[0]}–{result.halfScore[1]}</span></h1>}
-      note={net?.cut ? net.notice || 'La connexion avec l’hôte est perdue.' : ''}
+      head={<Hero model={model} title={net?.cut ? 'Match interrompu' : title} detail={detail} note={net?.cut ? net.notice || 'La connexion avec l’hôte est perdue.' : ''} beaten={result.winner === -1 || net?.cut ? -1 : ((1 - result.winner) as Side)} />}
       foot={<Button kind="primary" iconEnd="next" autofocus navKey="continue" onPress={quit}>Continuer</Button>} />
   );
 }

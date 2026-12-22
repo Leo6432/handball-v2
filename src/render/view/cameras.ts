@@ -33,6 +33,8 @@ interface Situation {
   /** direction of the attack on x, and the goal under attack */
   dir: number;
   goalX: number;
+  /** direction of the last seven metre throw: the possession may already have changed while its camera is still there */
+  throwDir: number;
   /** 0 = the ball is far from the goal under attack, 1 = set attack in front of it (smoothed) */
   siege: number;
   /** direction of the attack, smoothed between -1 and 1 */
@@ -43,6 +45,9 @@ interface Situation {
   /** first image, or a jump in time: the rigs take their ideal position at once */
   cut: boolean;
 }
+
+/** the operators follow the ball up to a step behind the lines of the court */
+const OUT_X = COURT.halfLength + 0.9, OUT_Z = COURT.halfWidth + 0.7;
 
 const ramp = (v: number, from: number, to: number) => smooth(clamp01((v - from) / (to - from)));
 
@@ -112,9 +117,10 @@ interface OperatorStyle {
   lead: number;
 }
 
+// tvClose stands high enough to see the near wing above the coach, who walks along the side line
 const OPERATORS: Record<'tv' | 'tvClose', OperatorStyle> = {
   tv: { y: 9.2, z: 22.5, slide: 0.16, slideMax: 3, run: [11.4, 14.5], siege: [9.5, 13.4], others: 0.95, lead: 3.6 },
-  tvClose: { y: 5.6, z: 16.2, slide: 0.52, slideMax: 9.5, run: [8.4, 11.2], siege: [7.2, 10.2], others: 0.66, lead: 2.8 },
+  tvClose: { y: 6.4, z: 15.7, slide: 0.52, slideMax: 9.5, run: [8.4, 11.2], siege: [7.2, 10.2], others: 0.66, lead: 2.8 },
 };
 
 class OperatorRig extends Rig {
@@ -236,7 +242,7 @@ class BehindRig extends Rig {
     this.turn.step(angle, 2.7, dt); this.fx.step(wantX, 3.4, dt); this.fz.step(wantZ, 2.2, dt);
 
     const across = Math.sin(this.turn.x) ** 2;                    // 1 in the middle of the flight to the other side
-    const back = lerp(6.6, 7.8, ramp(depth, 9, 18)) + across * 3.5;
+    const back = lerp(7.3, 8.3, ramp(depth, 9, 18)) + across * 3.5;
     const ideal = this.ideal;
     ideal.x = clamp(this.fx.x - Math.cos(this.turn.x) * back, -21.6, 21.6);
     ideal.z = clamp(this.fz.x - Math.sin(this.turn.x) * back, -10.5, 13);
@@ -251,7 +257,8 @@ class BehindRig extends Rig {
       const mine = s.slots.includes(p.slot);
       if (!mine && frame.teams[p.side].dir !== side) continue;
       const ahead = (p.x - ideal.x) * side;
-      points.athlete(p, (mine ? 1 : 0.55 * s.siege) * ramp(ahead, 1.5, 4.5) * (1 - across));
+      const holder = p.slot === frame.ball.owner;
+      points.athlete(p, (mine || holder ? 1 : 0.55 * s.siege) * ramp(ahead, 1.5, 4.5) * (1 - across));
     }
     this.limits.minTan = tanHalf(37) / s.zoom;
     this.limits.maxTan = tanHalf(48) / s.zoom;
@@ -325,15 +332,15 @@ class PlayerRig extends Rig {
 class KeeperRig extends Rig {
   private readonly z = new Spring(0);
   update(s: Situation): void {
-    const out = Math.sign(s.goalX) || 1;                             // the court is on the side of -out
-    const keeper = s.frame.players[s.dir > 0 ? this.slotOf(s, -1) : this.slotOf(s, 1)];
+    const out = s.throwDir, goalX = COURT.halfLength * out;           // the court is on the side of -out
+    const keeper = s.frame.players[this.slotOf(s, -out)];
     const z = keeper?.on ? keeper.z * 0.3 : 0;
     if (s.cut) this.z.set(z); else this.z.step(z, 4, s.dt);
     const p = this.pose;
-    // high enough to see the thrower and his arm above the goalkeeper and the crossbar
-    p.x = s.goalX + out * 3.3; p.y = 3.3; p.z = this.z.x;
-    aimAt(p, s.goalX - out * 4.2, 0.95, 0);
-    p.fov = fovOfTan((0.43 * clamp(1.7 / s.aspect, 0.92, 1.3)) / s.zoom); p.roll = 0; p.focus = null;
+    // above the first row of the stands: the thrower is visible from the knees up over the goalkeeper, and the whole goal mouth under them
+    p.x = goalX + out * 4.2; p.y = 4.3; p.z = this.z.x;
+    aimAt(p, goalX - out * 3.6, 0.55, 0);
+    p.fov = fovOfTan((0.42 * clamp(1.7 / s.aspect, 0.92, 1.3)) / s.zoom); p.roll = 0; p.focus = null;
   }
   /** goalkeeper of the team that attacks towards `dir` */
   private slotOf(s: Situation, dir: number): number { return s.frame.teams[0].dir === dir ? 0 : 7; }
@@ -342,15 +349,15 @@ class KeeperRig extends Rig {
 class ThrowerRig extends Rig {
   private readonly push = new Spring(0);
   update(s: Situation): void {
-    const out = Math.sign(s.goalX) || 1;
+    const out = s.throwDir, goalX = COURT.halfLength * out;
     const p = this.pose;
     const thrower = s.frame.players[s.frame.ball.owner];
     // on the side of the free arm, so that neither the arm nor the head hides the goal
     const hand = (thrower?.hand ?? 'R') === 'R' ? 1 : -1;
     const armed = thrower && thrower.act === Act.Shot7m ? 1 : 0;
     if (s.cut) this.push.set(0); else this.push.step(armed, 2.4, s.dt);
-    p.x = s.goalX - out * (COURT.sevenMetre + 4.1 - this.push.x * 0.5); p.y = 2.55; p.z = -out * hand * 1.05;
-    aimAt(p, s.goalX, 1.02, -out * hand * 0.12);
+    p.x = goalX - out * (COURT.sevenMetre + 4.1 - this.push.x * 0.5); p.y = 2.55; p.z = -out * hand * 1.05;
+    aimAt(p, goalX, 1.02, -out * hand * 0.12);
     p.fov = fovOfTan((0.285 * clamp(1.7 / s.aspect, 0.92, 1.3)) / s.zoom); p.roll = 0; p.focus = null;
   }
 }
@@ -436,7 +443,7 @@ export class GameCamera {
   private readonly sticks: ({ x: number; z: number } | null)[] = [];
   private givenSticks: ({ x: number; z: number } | null)[] | null = null;
   private readonly s: Situation = {
-    frame: null as unknown as FrameState, dt: 0, time: 0, aspect: 16 / 9, zoom: 1, slots: this.slots, dir: 1, goalX: 20, siege: 0, lead: 1,
+    frame: null as unknown as FrameState, dt: 0, time: 0, aspect: 16 / 9, zoom: 1, slots: this.slots, dir: 1, goalX: 20, throwDir: 1, siege: 0, lead: 1,
     bx: 0, by: 1, bz: 0, vx: 0, vz: 0, cut: true,
   };
 
@@ -456,21 +463,19 @@ export class GameCamera {
   get siege(): number { return this.s.siege; }
 
   /** which rig should draw this instant */
-  private choose(frame: FrameState): RigName {
-    const alone = frame.phase === Phase.SevenMetre || frame.phase === Phase.Shootout;
-    if (alone || this.linger > 0) {
-      const attackers = frame.teams[0].dir === this.s.dir ? 0 : 1;
+  private choose(frame: FrameState, alone: boolean): RigName {
+    if (alone) {
+      const attackers = frame.teams[0].dir === this.s.throwDir ? 0 : 1;
       let keeper = false, thrower = false;
       for (const l of this.locals) {
         const slot = frame.controlled[l.controller] ?? -1;
         if (slot < 0) continue;
-        const attacks = (slot < 7 ? 0 : 1) === attackers;
-        if (attacks) thrower = true;
+        if ((slot < 7 ? 0 : 1) === attackers) thrower = true;
         else if (l.manualKeeper) keeper = true;
       }
       // two humans face to face on the same screen: the neutral camera of the television
-      if (keeper !== thrower && (alone || this.rig === 'keeper' || this.rig === 'thrower')) return keeper ? 'keeper' : 'thrower';
-    }
+      if (keeper !== thrower) return keeper ? 'keeper' : 'thrower';
+    } else if (this.linger > 0 && (this.rig === 'keeper' || this.rig === 'thrower')) return this.rig;
     // third person only makes sense for one human
     return this.mode === 'player' && this.locals.length !== 1 ? 'tv' : this.mode;
   }
@@ -483,7 +488,8 @@ export class GameCamera {
     // a ball that is brought back at once to the place of a restart does not whip the camera
     const jump = Math.hypot(ball.x - s.bx, ball.y - s.by, ball.z - s.bz), most = 48 * dt + 0.02;
     const k = cut || jump <= most ? 1 : most / jump;
-    s.bx += (ball.x - s.bx) * k; s.by += (ball.y - s.by) * k; s.bz += (ball.z - s.bz) * k;
+    // a ball that flies out of the court is not followed into the stands: the action goes on with the athletes
+    s.bx = clamp(s.bx + (ball.x - s.bx) * k, -OUT_X, OUT_X); s.by += (ball.y - s.by) * k; s.bz = clamp(s.bz + (ball.z - s.bz) * k, -OUT_Z, OUT_Z);
 
     this.slots.length = 0;
     for (const l of this.locals) {
@@ -509,8 +515,9 @@ export class GameCamera {
 
     // the special view of a seven metre throw stays until the result is clear
     const alone = frame.phase === Phase.SevenMetre || frame.phase === Phase.Shootout;
+    if (alone || cut) s.throwDir = s.dir;
     this.linger = alone ? 0.9 : Math.max(0, this.linger - dt);
-    const wanted = this.choose(frame);
+    const wanted = this.choose(frame, alone);
     if (wanted !== this.rig || cut) {
       const special = wanted === 'keeper' || wanted === 'thrower' || this.rig === 'keeper' || this.rig === 'thrower';
       copyPose(this.pose, this.from);

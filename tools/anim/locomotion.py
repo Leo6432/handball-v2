@@ -3,7 +3,6 @@ import sys
 
 import numpy as np
 
-import feet
 import gait
 import layers as L
 import rig
@@ -98,8 +97,10 @@ def strafe_l():
     ps = [p for p in all_cycles("78_30") if travel_side(p) > 2.9]
     c, tr, T, con = gait.mean_cycle(ps, direction=90, sym=0)
     c = c.turned(-np.mean(c.chest_heading()))
-    c = L.lean_to(c, 13, 0.7, planted=False)
-    c.pelvis[:, 1] += 0.075
+    c = L.lean_to(c, 14, 0.7)
+    y = c.pelvis[:, 1]
+    c = L.shift(c, np.stack([0 * y, 0.08 - 0.45 * (y - y.mean()), 0 * y], 1))  # upright, and less bounce than the defender
+    c = L.balance(c, 0.085)
     easy, *_ = forward(["16_35", "16_36"])
     for s in "lr":  # arms half way to those of the easy run, without their swing
         for b in ("upperarm", "lowerarm", "hand"):
@@ -151,7 +152,8 @@ def gk_l():
     """goalkeeper: short quick side steps, the feet never cross, the arms stay ready"""
     life, _, _, k = gait.mean_cycle([p for p in all_cycles("78_29") if travel_side(p) > 2.7], direction=90, sym=0)
     life = life.turned(-np.mean(life.chest_heading()))
-    c, tr, T, con = steps.stepping(stances.idle_gk().dense, life, 0.44, 1.45, 90, duty=0.57, land=(0.0, k["r"][0][0]), width=0.66, ahead=(0.05, 0.05), lift=0.04, heel=16, yaw=13, height=0.905,
+    c, tr, T, con = steps.stepping(stances.idle_gk().dense, life, 0.44, 1.45, 90, duty=0.57, land=(0.0, k["r"][0][0]), width=0.66, ahead=(0.05, 0.05), lift=0.04, heel=16, yaw=13,
+                                   height=0.905,
                                    life=0.45, arms=0.5, bob=0.4, sway=0.35)
     c = L.gaze(c, pitch=2, keep=0.2)
     return gait.finish("gk_l", c, tr, T, con, grip=["open", "open"], source="computed steps + CMU 140_06 78_29")

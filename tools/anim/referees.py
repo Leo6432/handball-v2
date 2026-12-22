@@ -3,8 +3,6 @@
 Only the upper body counts (the legs follow the locomotion), so every signal starts and ends with the arms of a calm standing man."""
 import sys
 
-import numpy as np
-
 import layers as L
 import oneshot as S
 
@@ -74,7 +72,8 @@ def ref_seven():
     """arm pointed at the 7 metre line"""
     down = dict(wrist=(0.24, 1.27, 0.545), pole=(1, -0.3, -0.4), fingers=(-0.02, -0.62, 0.8), palm=(-0.72, -0.5, -0.4), limit=90)
     return signal("ref_seven", 1.65, 0.4,
-                  right=[(0.0, None), (0.18, dict(wrist=(0.33, 1.42, 0.27), pole=(1, -0.6, -0.4), fingers=(0, 0.5, 0.9), palm=(-0.8, -0.4, 0.1), limit=90)), (0.4, down), (1.2, down), (1.65, None)],
+                  right=[(0.0, None), (0.18, dict(wrist=(0.33, 1.42, 0.27), pole=(1, -0.6, -0.4), fingers=(0, 0.5, 0.9), palm=(-0.8, -0.4, 0.1), limit=90)), (0.4, down), (1.2, down),
+                         (1.65, None)],
                   trunk={0: (0, 0, 0), 0.18: (-2, -4, 0), 0.4: (9, 6, 0), 1.2: (8, 6, 0), 1.65: (0, 0, 0)},
                   look={0: (2, 0), 0.4: (16, 0), 1.15: (14, 0), 1.65: (2, 0)}, grip=("point", "relaxed"), seed=3)
 
@@ -101,7 +100,8 @@ def card(name, dur, seed, red):
         look = {0: (2, 0), 0.16: (9, 4), 0.4: (0, 0), 0.8: (0, 0), 1.05: (3, 26), 1.45: (2, 18), dur: (2, 0)}
         trunk[1.05] = (-2, 1, 1)
     return signal(name, dur, 0.4, right=[(0.0, None), (0.17, pocket), (0.4, up), (dur - 0.52, up), (dur, None)], left=left, trunk=trunk, look=look,
-                  grip=[[0, "relaxed", "relaxed"], [0.12, "whistle", "relaxed"]] if not red else [[0, "relaxed", "relaxed"], [0.12, "whistle", "relaxed"], [0.8, "whistle", "point"], [1.7, "whistle", "relaxed"]], seed=seed)
+                  grip=[[0, "relaxed", "relaxed"], [0.12, "whistle", "relaxed"]] if not red else [[0, "relaxed", "relaxed"], [0.12, "whistle", "relaxed"], [0.8, "whistle", "point"],
+                                                            [1.7, "whistle", "relaxed"]], seed=seed)
 
 
 def ref_yellow():

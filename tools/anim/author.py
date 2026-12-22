@@ -397,7 +397,6 @@ class Dense:
 
     def hold_ball(self, s, ball, palm, fingers, w=1.0, gap=0.0, pole=None):
         """puts one hand on a ball: ball [T, 3] centre in the world; palm = direction from the hand to the ball, fingers = direction of the fingers (world)"""
-        q = frame_map(KNUCKLES[s], PALM[s], np.broadcast_to(np.asarray(fingers, float), (self.T, 3)), np.broadcast_to(np.asarray(palm, float), (self.T, 3)))
         # the palm keeps its exact direction, the fingers follow as well as possible
         q = frame_map(PALM[s], KNUCKLES[s], np.broadcast_to(np.asarray(palm, float), (self.T, 3)), np.broadcast_to(np.asarray(fingers, float), (self.T, 3)))
         return self.reach(s, ball - qrot(q, HOLD[s] + PALM[s] * gap), w, q, pole)
@@ -489,7 +488,13 @@ def stand(dur, period=None, y=0.985, width=0.17, lead=0.06, bow=8, knee=6, turn=
     d = Dense(T, period)
     d.go_to([(0, 0, y, -0.01)])
     d.turn_to("pel", [(0, turn, bow * 0.6, 0)]).turn_to("chest", [(0, turn, bow, 0)]).turn_to("head", [(0, turn, 2, 0)])
-    d.set_leg("l", [(0, F(width, 0.09 + lead, 8, knee=knee))]).set_leg("r", [(0, F(-width, 0.09 - lead, -8, knee=knee))])
+    return feet(d, width, lead, knee)
+
+
+def feet(d, width=0.17, lead=0.06, knee=6):
+    """both soles flat on the floor whatever the pelvis does: to be called again after the pelvis has moved"""
+    for s, k in (("l", 1), ("r", -1)):
+        d.set_leg(s, [(t, F(k * width, 0.09 + k * lead, k * 8, knee=knee)) for t in d.t[::4]])
     return d
 
 
@@ -839,7 +844,7 @@ def report(name, d, r, key, contacts, meta, ball):
             k = slice(int(c[0] * RATE), int(c[1] * RATE) + 1)
             x = P[k, IDX[f"ball_{s}"]]
             out.append(f"   foot {s} {c}: slide {np.ptp(x[:, 0]) * 100:.1f} / {np.ptp(x[:, 2]) * 100:.1f} cm, height {x[:, 1].min() * 100:.1f}..{x[:, 1].max() * 100:.1f} cm")
-    out += ["   ! " + w for w in limits(d)] + [f"   ! {n}: {x * 100:.0f} cm at {t:.2f}" for n, x, t in clashes(d) if not n.startswith("ball") or _held(ball, t)]
+    out += ["   ! " + w for w in limits(d, np.array([jump_height(t, meta) for t in d.t]))] + [f"   ! {n}: {x * 100:.0f} cm at {t:.2f}" for n, x, t in clashes(d) if not n.startswith("ball") or _held(ball, t)]
     print("\n".join(out))
 
 
@@ -893,8 +898,8 @@ def clashes(d):
     return out
 
 
-def limits(d):
-    """joint angles beyond human limits, feet or knees through the floor"""
+def limits(d, height=0.0):
+    """joint angles beyond human limits, hands or knees through the floor; height: height of the jump at every instant"""
     w = []
     for s in SIDES:
         for n, lo, hi in ((f"el_{s}", 0, 148), (f"kn_{s}", 0, 145)):
@@ -932,7 +937,7 @@ def limits(d):
     W, P = d.fk()
     tips = {f"fingers_{s}": P[:, IDX[f"hand_{s}"]] + qrot(W[:, IDX[f"hand_{s}"]], KNUCKLES[s] * 0.17) + [0, 0.022, 0] for s in SIDES}
     for n in ("calf_l", "calf_r", "hand_l", "hand_r", "lowerarm_l", "lowerarm_r", *tips):
-        y = (tips[n] if n in tips else P[:, IDX[n]])[:, 1]
+        y = (tips[n] if n in tips else P[:, IDX[n]])[:, 1] + height
         if y.min() < 0.03:
             w.append(f"{n} at {y.min() * 100:.0f} cm of the floor at {y.argmin() / RATE:.2f}")
     return w

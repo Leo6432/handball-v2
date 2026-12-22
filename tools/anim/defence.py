@@ -90,7 +90,7 @@ def steal():
     d.set_arm("r", [(0, GUARD["r"]), (f(2.6), A(44, 4, 40, 98, 0, -16)), (f(4.4), A(66, 44, 28, 62, -10, -20)), (key, H(wrist=(-0.12, -0.18, 0.555), palm=(0.55, -0.25, 0.75), fingers=(-0.1, 0.25, 0.95), pole=(-0.7, -0.7, 0))), (f(7.3), H(wrist=(0.0, -0.21, 0.55), palm=(0.85, -0.2, 0.4), fingers=(0.25, 0.1, 0.95), pole=(-0.7, -0.75, 0))),
                     (f(9.5), H(wrist=(0.06, -0.24, 0.44), palm=(0.9, -0.25, 0.1), fingers=(0.35, 0.1, 0.9), pole=(-0.75, -0.7, 0))), (f(12), A(48, 58, 30, 76, 0, -8)), (end, A(46, 44, 50, 86, 5, -12)), (dur, GUARD["r"])])
     d.set_arm("l", [(0, GUARD["l"]), (f(3), A(52, 48, 40, 76, 5, -10)), (key, A(54, 4, 14, 74, 5, -8)), (f(9), A(54, -8, 10, 72, 5, -8)), (end, A(46, 36, 50, 86, 5, -14)), (dur, GUARD["l"])])
-    d.floor()
+    d.plant("l", 0, dur, x=0.25, z=0.14, flat=(0, dur)).plant("r", 0, dur, x=-0.25, z=0.04, flat=(0, dur)).floor()
     return finish("steal", d, key=key, end=end, contacts={"l": [[0, dur]], "r": [[0, dur]]}, upper=True, grip=["open", "open"], source="authored", views=(90, 0, 30))
 
 
@@ -108,9 +108,9 @@ def held():
     ball = [(0, -0.14, -0.27, 0.35), (key, -0.18, -0.25, 0.33), (f(6), -0.27, -0.29, 0.28), (f(10), -0.22, -0.27, 0.31), (f(14), -0.28, -0.29, 0.28), (end, -0.25, -0.30, 0.295), (dur, -0.25, -0.30, 0.295)]
     d.set_arm("r", [(t, H(ball=(x, y, z), palm=(0.85, -0.1, 0.35), fingers=(0.25, 0.35, 0.9), pole=(-0.8, -0.75, -0.45))) for t, x, y, z in ball])
     d.set_arm("l", [(0, A(44, 46, 10, 88, 8)), (key, A(66, 60, 14, 78, 10, -14)), (f(6), A(74, 70, 6, 92, 8, -10)), (f(11), A(66, 66, 2, 100, 8, -8)), (dur, A(66, 66, 2, 100, 8, -8))])
-    d.hold_ball("l", d.ball_in("r"), au.qrot(d.chest, [-0.95, 0.15, 0.15]), au.qrot(d.chest, [-0.35, 0.35, 0.85]), w=window(d.t, f(11), dur, 0.12, 0), pole=au.qrot(d.chest, [0.85, -0.55, 0.1]))
+    d.hold_ball("l", d.ball_in("r"), au.qrot(d.chest, [-0.55, 0.4, -0.6]), au.qrot(d.chest, [-0.8, 0.2, 0.45]), w=window(d.t, f(11), dur, 0.12, 0), pole=au.qrot(d.chest, [0.85, -0.55, 0.1]))
     d.plant("l", 0, dur, ramp=(0, 0)).plant("r", f(4.5), dur, ramp=(0.03, 0)).floor()
-    return finish("held", d, key=key, end=end, hold=True, contacts={"l": [[0, dur]], "r": [[0, f(1)], [f(4), dur]]}, ball=[[0, "r"]], grip=[[0, "ball", "open"], [f(10), "ball", "ball"]], source="authored", views=(90, 0, 30))
+    return finish("held", d, key=key, end=end, hold=True, contacts={"l": [[0, dur]], "r": [[f(4), dur]]}, ball=[[0, "r"]], grip=[[0, "ball", "open"], [f(10), "ball", "ball"]], source="authored", views=(90, 0, 30))
 
 
 if __name__ == "__main__":
