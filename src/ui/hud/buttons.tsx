@@ -26,7 +26,7 @@ export function Tools({ state, touch, onPause, onTactic, onTimeout }: { state: H
   );
 }
 
-/** for the fingers, once the hidden cannon is out: throws at the touch, not at the release */
+/** on the screen as long as the hidden cannon is out: throws at the press, not at the release */
 export const CannonButton = ({ onFire }: { onFire: () => void }) => (
   <button type="button" class="h-cannon" tabIndex={-1} aria-label="Tirer au canon" data-sound="none" onPointerDown={onFire}>Canon</button>
 );

@@ -71,8 +71,8 @@ function View({ model }: { model: HudModel }) {
     <FocusScope class="h-view" onPause={() => model.open('pause')}>
       {free && board && (training ? <TrainingBoard state={state} keeper={config.mode === 'trainingKeeper'} onSecret={() => model.toggleCannon()} /> : <Scoreboard config={config} state={state} onSecret={() => model.toggleCannon()} />)}
       {free && scene === 'play' && <Tools state={state} touch={touch.value} onPause={() => model.open('pause')} onTactic={() => model.changeTactic()} onTimeout={config.mode === 'match' ? () => model.askTimeout() : null} />}
-      {free && scene === 'play' && touch.value && state.cannon.value && <CannonButton onFire={() => model.fireCannon(0)} />}
-      {free && <div class="h-top"><Notice model={model} />{board && <Notes config={config} state={state} />}{(scene === 'play' || scene === 'intro') && <TurnAdvice model={model} />}</div>}
+      {free && scene === 'play' && state.cannon.value && <CannonButton onFire={() => model.fireCannon(0)} />}
+      {free && <div class="h-top"><Notice model={model} />{(board || scene === 'intro') && <Notes config={config} state={state} />}{(scene === 'play' || scene === 'intro') && <TurnAdvice model={model} />}</div>}
       {free && scene === 'play' && settings.value.hints && !touch.value && <HintLines state={state} many={session.localControllers.length > 1} />}
       {free && scene === 'intro' && config.mode === 'match' && <Intro config={config} state={state} />}
       {free && scene === 'timeout' && model.desks.length > 0 && <TimeoutPanel model={model} />}

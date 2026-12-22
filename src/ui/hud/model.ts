@@ -58,11 +58,17 @@ export class HudModel {
     const blur = () => this.interrupt('');
     document.addEventListener('visibilitychange', away);
     window.addEventListener('blur', blur);
+    // C at any moment without a panel: play, presentation of the teams, replay. The release counts when something else kept the press
+    let heard = false;
     const key = (e: KeyboardEvent) => {
-      if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && this.inMatch) this.toggleCannon();
+      if ((e.code !== 'KeyC' && e.key?.toLowerCase() !== 'c') || e.ctrlKey || e.metaKey || e.altKey) return;
+      const first = e.type === 'keydown' ? !e.repeat && !heard : !heard;
+      heard = e.type === 'keydown';
+      if (first && this.panel.value === null) this.toggleCannon();
     };
-    window.addEventListener('keydown', key);
-    this.stops.push(() => window.removeEventListener('keydown', key));
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('keyup', key, true);
+    this.stops.push(() => { window.removeEventListener('keydown', key, true); window.removeEventListener('keyup', key, true); });
     this.stops.push(() => { document.removeEventListener('visibilitychange', away); window.removeEventListener('blur', blur); });
   }
 
@@ -219,7 +225,7 @@ export class HudModel {
   /** hidden, the C key or a press on the clock: everybody on this device takes his cannon, or puts it away; it throws with the button of the shot. Not online: it would not be fair */
   toggleCannon(): void {
     const { session } = this.ctx, count = session.localControllers.length;
-    if (!count) return;
+    if (!count) { this.reader.tell('bolt', 'Canon à ballons', 'Il faut diriger un joueur'); return; }
     if (!session.toggleCannon) { this.reader.tell('bolt', 'Canon à ballons', 'Indisponible en ligne'); return; }
     let on = false;
     for (let i = 0; i < count; i++) on = session.toggleCannon(i);
