@@ -413,7 +413,7 @@ export interface FrameState {
   aim: ([number, number] | null)[];
   /** place of the restart (free throw, throw-in...) or null */
   spot: { x: number; z: number } | null;
-  /** hidden toy cannon: players who carry one, heat 1 = has just thrown .. 0 = loaded; and its foam balls. Always empty online */
+  /** hidden toy cannon: players who carry one, heat 1 = has just thrown .. 0 = loaded; and its foam balls */
   cannons: { slot: number; heat: number }[];
   shells: { id: number; x: number; y: number; z: number }[];
 }

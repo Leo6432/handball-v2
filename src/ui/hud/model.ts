@@ -39,6 +39,8 @@ export class HudModel {
   private halfDone = false;
   private endDone = false;
   private wantsTimeout = 0;
+  /** people whose cannon was announced */
+  private readonly armed = new Set<number>();
   private readonly stops: (() => void)[] = [];
 
   constructor(readonly ctx: HudContext) {
@@ -103,6 +105,7 @@ export class HudModel {
       const c = audio.caption;
       s.caption.value = c && performance.now() < c.until ? c.text : '';
       this.phases(frame, time);
+      this.announceCannons(frame);
       this.coach.update(frame, time, this.settings.value.hints);
     });
     this.timeoutAsked(frame);
@@ -222,17 +225,31 @@ export class HudModel {
     this.reader.tell('clock', 'Temps mort', left > 0 ? 'Accordé au prochain arrêt, avec le ballon' : 'Il n’en reste plus', side);
   }
 
-  /** hidden, the C key or a press on the clock: everybody on this device takes his cannon, or puts it away; it throws with the button of the shot. Not online: it would not be fair */
+  /** hidden, the C key or a press on the clock: everybody on this device takes his cannon, or puts it away; it throws with the button of the shot. */
   toggleCannon(): void {
     const { session } = this.ctx, count = session.localControllers.length;
     if (!count) { this.reader.tell('bolt', 'Canon à ballons', 'Il faut diriger un joueur'); return; }
-    if (!session.toggleCannon) { this.reader.tell('bolt', 'Canon à ballons', 'Indisponible en ligne'); return; }
+    if (!session.toggleCannon) return;
     let on = false;
     for (let i = 0; i < count; i++) on = session.toggleCannon(i);
     this.state.cannon.value = on;
     const device = this.device(0), key = this.ctx.input.label(device, 'shoot');
-    const how = this.touch.value ? 'Bouton Canon pour tirer' : count > 1 ? 'Bouton de tir pour tirer, C pour ranger' : `${key}${device.startsWith('keyboard') ? ' ou clic' : ''} pour tirer, C pour ranger`;
+    const how = this.touch.value ? 'Bouton Canon pour tirer' : count > 1 ? 'Bouton de tir\u00a0: tirer, C\u00a0: ranger' : `${key}${device.startsWith('keyboard') ? ' ou clic' : ''}\u00a0: tirer, C\u00a0: ranger`;
     this.reader.tell('bolt', 'Canon à ballons', on ? how : 'Rangé');
+  }
+
+  /** online: when somebody takes out his cannon, the others learn how to have theirs. Once per person */
+  private announceCannons(frame: FrameState): void {
+    const { session } = this.ctx;
+    if (!session.net || !frame.cannons.length) return;
+    frame.controlled.forEach((slot, i) => {
+      if (slot < 0 || this.armed.has(i) || !frame.cannons.some((c) => c.slot === slot)) return;
+      this.armed.add(i);
+      const c = session.config.controllers[i];
+      if (!c || session.localControllers.includes(c.id)) return;
+      const how = !session.localControllers.length ? 'Canon à ballons' : this.touch.value ? 'Canon\u00a0! Touchez le chronomètre' : 'Canon\u00a0! Touche C pour le vôtre';
+      this.reader.tell('bolt', c.name, how);
+    });
   }
 
   fireCannon(index: number): void {

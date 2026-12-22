@@ -121,6 +121,8 @@ export class ClientSession implements Session {
   private losses = 0;
   private waiting: number[] = [];
   private linked = true;
+  /** his toy cannon is out */
+  private cannon = false;
   private say = { text: '', until: 0 };
 
   constructor(o: ClientOptions) {
@@ -315,6 +317,7 @@ export class ClientSession implements Session {
     this.base = this.statsCodec.nothing();
     this.pendingStats = [];
     if (this.loaded) this.o.send(writeMessage({ k: 'loaded', match: this.o.id }), true);
+    if (this.cannon) this.order({ o: 'cannon', on: true });
   }
 
   /** the host is gone for good: the score and the statistics of this instant remain */
@@ -461,6 +464,14 @@ export class ClientSession implements Session {
   setTactics(side: Side, tactics: Partial<Tactics>): void { if (side === this.side) this.order({ o: 'tactics', t: tactics as Record<string, unknown> }); }
   requestTimeout(side: Side): void { if (side === this.side) this.order({ o: 'timeout' }); }
   substitute(side: Side, outPid: string, inPid: string): void { if (side === this.side) this.order({ o: 'sub', out: outPid, in: inPid }); }
+  /** the host decides everything: the cannon appears and throws in his pictures */
+  toggleCannon(): boolean {
+    if (this.closed || this.result || this.o.you < 0) return false;
+    this.cannon = !this.cannon;
+    this.order({ o: 'cannon', on: this.cannon });
+    return this.cannon;
+  }
+  fireCannon(): boolean { this.order({ o: 'fire' }); return this.cannon; }
 
   dispose(): void {
     if (this.closed) return;

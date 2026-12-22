@@ -116,6 +116,8 @@ export class HostSession implements Session {
   private closed = false;
   private over = false;
   private hostHere = true;
+  /** toy cannon wanted by each controller: the engine forgets it when the people change */
+  private readonly cannons: boolean[] = [];
   private local: PlayerInput = NO_INPUT;
   private readonly history: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
   /** ticks added to the stick of the host, so that he has no advantage over the others */
@@ -290,6 +292,26 @@ export class HostSession implements Session {
     if (present.length === this.active.length && present.every((c, i) => c === this.active[i])) return;
     this.active = present;
     this.match.setControllers(present.map((c) => this.config.controllers[c]));
+    this.arm();
+  }
+
+  /** gives to the engine the cannons that are out */
+  private arm(): void {
+    this.active.forEach((c, i) => {
+      const on = this.match.toggleCannon?.(i);
+      if (on !== undefined && on !== (this.cannons[c] === true)) this.match.toggleCannon!(i); // it was already right
+    });
+  }
+
+  private carry(controller: number, on: boolean): void {
+    if ((this.cannons[controller] === true) === on) return;
+    this.cannons[controller] = on;
+    this.arm();
+  }
+
+  private fire(controller: number): boolean {
+    const i = this.active.indexOf(controller);
+    return i >= 0 && !this.over && this.match.fireCannon?.(i) === true;
   }
 
   private sendPeople(now: number): void {
@@ -382,8 +404,11 @@ export class HostSession implements Session {
   /** orders of the bench: a guest only commands his own team */
   order(seat: number, order: Order): void {
     const g = this.guests.find((x) => x.seat === seat), now = this.o.env.now();
-    if (!g || g.controller < 0 || g.quit || this.closed || now - g.orderAt < 80) return;
+    if (!g || g.controller < 0 || g.quit || this.closed) return;
+    if (order.o === 'cannon') { this.carry(g.controller, order.on); return; } // never lost: his device shows it at once
+    if (now - g.orderAt < 80) return;
     g.orderAt = now;
+    if (order.o === 'fire') { this.fire(g.controller); return; }
     this.obey(this.config.controllers[g.controller].side, order);
     if (order.o === 'skip') { g.skip = true; this.skip(now); }
   }
@@ -418,6 +443,7 @@ export class HostSession implements Session {
   rejoin(seat: number): number | null {
     const g = this.guests.find((x) => x.seat === seat);
     if (!g || this.closed) return null;
+    this.carry(g.controller, false); // his device tells it again when it is still out there
     Object.assign(g, { linked: true, quit: false, loaded: false, away: false, inputs: new InputBuffer(), heard: this.o.env.now(), sent: 0, since: this.o.env.now() });
     return Math.max(g.ack, this.logFirst);
   }
@@ -454,6 +480,13 @@ export class HostSession implements Session {
   setTactics(side: Side, tactics: Partial<Tactics>): void { this.own(side, { o: 'tactics', t: tactics as Record<string, unknown> }); }
   requestTimeout(side: Side): void { this.own(side, { o: 'timeout' }); }
   substitute(side: Side, outPid: string, inPid: string): void { this.own(side, { o: 'sub', out: outPid, in: inPid }); }
+  toggleCannon(): boolean {
+    const { you } = this.o;
+    if (you < 0 || this.closed || this.over) return false;
+    this.carry(you, !this.cannons[you]);
+    return this.cannons[you];
+  }
+  fireCannon(): boolean { return !this.closed && this.fire(this.o.you); }
   private own(side: Side, order: Order): void { if (this.o.you >= 0 && this.config.controllers[this.o.you].side === side && !this.closed) this.obey(side, order); }
 
   dispose(): void {

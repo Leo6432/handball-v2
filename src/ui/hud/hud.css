@@ -947,3 +947,7 @@ th.h-key--b::after { margin: 0 0 0 0.5rem; background: var(--series-b); }
   .h-gestures > div { grid-template-columns: 1fr; gap: 0.125rem; }
   .h-to-team { grid-template-columns: 1fr; }
 }
+/* small window: the messages at the top stay between the clock and the buttons */
+@media (max-width: 1000px) and (orientation: landscape) {
+  .h-root:not(.is-touch) .h-top { left: calc(50% + 5.5rem); }
+}

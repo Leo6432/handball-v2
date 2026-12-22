@@ -1,5 +1,5 @@
 /**
- * Hidden extra of the matches played on one device: a toy cannon on the shoulder of the player driven by a human.
+ * Hidden extra: a toy cannon on the shoulder of the player driven by a human.
  * With the ball it throws the ball at the goal; without the ball it throws foam balls that knock the opponents over for a moment.
  */
 import { angleDiff } from '../shared/math';
