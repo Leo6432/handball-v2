@@ -1,7 +1,9 @@
 /** Buttons drawn above the picture while the match runs: pause for everybody, tactic and time-out for the fingers (the keys and the pads have theirs). */
 import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
-import { Icon } from '../kit';
+import { Icon, cx } from '../kit';
+import { NB } from '../lib/format';
+import { euros, refereePrice, wallet } from '../lib/wallet';
 import type { IconName } from '../kit';
 import type { HudState } from './state';
 
@@ -32,6 +34,13 @@ export const CannonButtons = ({ onFire, onBomb }: { onFire: () => void; onBomb: 
     <button type="button" class="h-cannon" tabIndex={-1} aria-label="Tirer au canon" data-sound="none" onPointerDown={onFire}>Canon</button>
     {onBomb && <button type="button" class="h-cannon" tabIndex={-1} aria-label="Lâcher la bombe" data-sound="none" onPointerDown={onBomb}>Bombe</button>}
   </div>
+);
+
+/** money of the game; a press pays the referee */
+export const Money = ({ paid, keys, onPay }: { paid: number; keys: boolean; onPay: () => void }) => (
+  <button type="button" class={cx('h-money', wallet.value >= refereePrice(paid) && 'is-rich')} tabIndex={-1} aria-label="Payer l’arbitre" data-sound="none" onClick={onPay}>
+    <b class="t-num">{euros(wallet.value)}</b><span>{keys && <kbd>B</kbd>}Arbitre{NB}: {euros(refereePrice(paid))}</span>
+  </button>
 );
 
 const QUALITY = { good: { bars: 4, text: 'Connexion stable' }, fair: { bars: 3, text: 'Connexion moyenne' }, poor: { bars: 2, text: 'Connexion faible' }, lost: { bars: 0, text: 'Connexion perdue' } } as const;

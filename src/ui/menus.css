@@ -2162,3 +2162,6 @@
 }
 .m-press, .m-legal { pointer-events: none; }
 @media (max-width: 700px) and (orientation: portrait) { .m-match .m-middle { left: calc(100% - 3.5rem); } }
+
+/* money of the game */
+.m-money { position: absolute; top: 1.5rem; right: 1.75rem; margin: 0; padding: 0.25rem 0.75rem; color: var(--resin); background: rgb(10 19 21 / 0.62); font-size: 1.5rem; }

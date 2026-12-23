@@ -54,5 +54,6 @@ export class LocalSession implements Session {
   substitute(side: Side, outPid: string, inPid: string): void { this.match.substitute(side, outPid, inPid); }
   fireCannon(index: number): boolean { return this.match.fireCannon?.(index) ?? false; }
   dropBomb(index: number): boolean { return this.match.dropBomb?.(index) ?? false; }
+  payReferee(index: number): boolean { return this.match.payReferee?.(index) ?? false; }
   dispose(): void { this.events = []; }
 }

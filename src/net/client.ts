@@ -476,6 +476,11 @@ export class ClientSession implements Session {
     this.order({ o: 'bomb' });
     return true;
   }
+  payReferee(): boolean {
+    if (this.closed || this.result || this.o.you < 0) return false;
+    this.order({ o: 'bribe' });
+    return true;
+  }
 
   dispose(): void {
     if (this.closed) return;

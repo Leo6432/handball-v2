@@ -9,7 +9,7 @@ import { BALL, COURT, DT, GOAL } from '../shared/constants';
 import { goalAngle, goalDistance } from '../shared/court';
 import { clamp, clamp01, invLerp, lerp } from '../shared/math';
 import { Stance } from '../shared/types';
-import { bodyFree, startAct } from './actions';
+import { bodyFree, endAct, startAct } from './actions';
 import { pathIndex, pathOf } from './ball';
 import { shotStopped } from './flow';
 import { freeBall, takeBall } from './hands';
@@ -52,10 +52,10 @@ export function thinkKeeper(w: World, a: Athlete): void {
   i.face = Math.atan2(b.z - a.z, b.x - a.x);
   i.look = null;
   const ours = w.possession === a.side, far = goalDistance(b.x, b.z, end);
-  if (ours && far > 18) { place.x = end * (COURT.halfLength - 5); place.z = b.z * 0.12; } // ready for a long ball behind the defence
+  if (ours && far > 18) { place.x = end * (COURT.halfLength - 3.5); place.z = b.z * 0.12; } // ready for a long ball behind the defence
   else guardPoint(w, a, b.x, b.z, place);
   const dx = place.x - a.x, dz = place.z - a.z, d = Math.hypot(dx, dz);
-  i.sprint = d > 3 && far < 22;
+  i.sprint = d > (ours ? 3 : TUNING.keeper.hurry) && far < 22;
   const speed = d < 0.05 ? 0 : clamp01(d / 0.55);
   i.mx = (dx / Math.max(d, 0.01)) * speed;
   i.mz = (dz / Math.max(d, 0.01)) * speed;
@@ -83,6 +83,7 @@ export function updateKeepers(w: World): void {
   for (const m of w.keepers) {
     const a = w.athletes[m === w.keepers[0] ? 0 : 7];
     if (!a.on) continue;
+    if ((a.act === Act.Save || a.act === Act.SaveStar) && w.live && a.actT > a.actKey + TUNING.keeper.up && !(f?.shot && w.time < f.t1)) endAct(a); // the rebound may come back
     if (f && f.shot && f.shot.keeper === a.slot && m.flight !== f.id) {
       if (w.series && a.human >= 0 && a.act === Act.Save) m.flight = f.id; // he has already chosen his corner
       else { read(w, a, m, f); if (w.series && a.human >= 0) m.goAt += LATE; }

@@ -9,6 +9,7 @@ import { Ball, FocusScope, HalfCourt, Hints, cx, stillness, uiSound, useNav, use
 import { navMode } from '../focus';
 import { go, route, type ScreenName } from '../router';
 import { useServices } from '../context';
+import { euros, wallet } from '../lib/wallet';
 
 type Place = 'lw' | 'lb' | 'cb' | 'rb' | 'rw' | 'pv' | 'benchL' | 'benchR';
 interface Choice { at: Place; label: string; text: string; screen: ScreenName; params?: Record<string, string>; }
@@ -207,6 +208,7 @@ export function Home() {
       </nav>
       <p class="m-press t-head" aria-hidden={isOpen}>{mode === 'touch' ? 'Touchez l’écran pour jouer' : 'Appuyez sur une touche'}</p>
       {!isOpen && <p class="m-legal">Jeu de fan non officiel, sans lien avec les clubs, les ligues ou les joueurs. Notes calculées à partir de statistiques publiques.</p>}
+      {isOpen && <p class="m-money t-num" aria-label="Votre argent">{euros(wallet.value)}</p>}
       {isOpen && <div class="m-home-hints"><Hints items={[['move', 'Faire circuler le ballon'], ['ok', 'Tirer']]} /></div>}
     </FocusScope>
   );

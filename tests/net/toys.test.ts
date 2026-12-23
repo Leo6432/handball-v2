@@ -46,7 +46,7 @@ describe('hidden cannon and bomb online', () => {
 
   it('are orders like the others', () => {
     const order = (o: unknown) => readGuestMessage(writeMessage({ k: 'order', match: 1, order: o } as never));
-    for (const o of ['fire', 'bomb']) expect(order({ o, x: 4 })).toEqual({ k: 'order', match: 1, order: { o } });
+    for (const o of ['fire', 'bomb', 'bribe']) expect(order({ o, x: 4 })).toEqual({ k: 'order', match: 1, order: { o } });
     expect(order({ o: 'cannon', on: true })).toBeNull();
   });
 
@@ -61,6 +61,18 @@ describe('hidden cannon and bomb online', () => {
       expect(guest.events.slice(from).filter((e) => e.type === 'cannon' && e.side === side).length).toBeGreaterThan(18);
       await world.run(8000);
       expect([carriers(host), carriers(guest)]).toEqual([[], []]);
+    }
+  }, 30000);
+
+  it('the referee whistles for the one who paid, and tells everybody who it was', async () => {
+    const { world, host, guest } = await duel(4);
+    for (const [d, id] of [[guest, 1], [host, 0]] as const) {
+      const from = guest.events.length;
+      expect(d.session!.payReferee!(0)).toBe(true);
+      await world.run(1000);
+      expect(guest.events.slice(from).filter((e) => e.type === 'bribe').map((e) => [e.side, e.value])).toEqual([[id, id]]);
+      expect(guest.events.slice(from).find((e) => e.type === 'sevenMetre')).toMatchObject({ side: id });
+      await world.run(20000);
     }
   }, 30000);
 

@@ -53,6 +53,8 @@ export interface Session {
   fireCannon?(index: number): boolean;
   /** hidden cartoon bomb; `index` = place in localControllers. Online everybody may ask for one: the host decides, true = asked */
   dropBomb?(index: number): boolean;
+  /** hidden: the referee is paid; the event 'bribe' tells that he accepted. `index` = place in localControllers */
+  payReferee?(index: number): boolean;
   /** online only: state of the connection, for the HUD */
   readonly net?: NetInfo;
   dispose(): void;

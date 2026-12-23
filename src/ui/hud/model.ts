@@ -3,6 +3,7 @@ import { batch, signal } from '@preact/signals';
 import type { Signal } from '@preact/signals';
 import { BOMB } from '../../shared/constants';
 import type { DeviceId, HudContext, Settings } from '../../shared/contracts';
+import { earn, euros, finalReward, refereePrice, rewardOf, wallet } from '../lib/wallet';
 import { Btn, Phase } from '../../shared/types';
 import type { FrameState, MatchEvent, Side } from '../../shared/types';
 import { Coach } from './coach';
@@ -46,7 +47,15 @@ export class HudModel {
   private readonly armed = new Set<number>();
   private cannonSeen = 0;
 
+  /** teams of the people of this device */
+  private readonly sides: readonly Side[];
+  /** times the referee was paid, and money won, in this match */
+  readonly paid = signal(0);
+  readonly won = signal(0);
+  private settled = false;
+
   constructor(readonly ctx: HudContext) {
+    this.sides = [...new Set(ctx.session.config.controllers.filter((c) => ctx.session.localControllers.includes(c.id)).map((c) => c.side))];
     const { session, input, devices } = ctx, { config } = session;
     this.settings = signal(ctx.settings);
     this.touch = signal(this.device(0) === 'touch' && session.localControllers.length > 0);
@@ -63,16 +72,16 @@ export class HudModel {
     const blur = () => this.interrupt('');
     document.addEventListener('visibilitychange', away);
     window.addEventListener('blur', blur);
-    // C fires the toy cannon as fast as it is pressed, or in a burst while it is held; V drops the bomb. The release counts when something else kept the press
+    // C fires the toy cannon as fast as it is pressed, or in a burst while it is held; V drops the bomb; B pays the referee. The release counts when something else kept the press
     const heard = new Set<string>();
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const which = e.code === 'KeyC' || e.key?.toLowerCase() === 'c' ? 'c' : e.code === 'KeyV' || e.key?.toLowerCase() === 'v' ? 'v' : '';
+      const which = e.code === 'KeyC' || e.key?.toLowerCase() === 'c' ? 'c' : e.code === 'KeyV' || e.key?.toLowerCase() === 'v' ? 'v' : e.code === 'KeyB' || e.key?.toLowerCase() === 'b' ? 'b' : '';
       if (!which) return;
       const known = heard.has(which), down = e.type === 'keydown';
       if (down) heard.add(which); else heard.delete(which);
       if (this.panel.value !== null) return;
-      if (which === 'c') { if (down || !known) this.fireCannon(); } else if (!known) this.dropBomb();
+      if (which === 'c') { if (down || !known) this.fireCannon(); } else if (!known && which === 'v') this.dropBomb(); else if (!known) this.payReferee();
     };
     window.addEventListener('keydown', key, true);
     window.addEventListener('keyup', key, true);
@@ -112,6 +121,7 @@ export class HudModel {
       s.caption.value = c && performance.now() < c.until ? c.text : '';
       this.phases(frame, time);
       this.readCannons(frame);
+      this.money(events);
       this.coach.update(frame, time, this.settings.value.hints);
     });
     this.timeoutAsked(frame);
@@ -259,6 +269,30 @@ export class HudModel {
       if (!c || mine.includes(c.id)) return;
       this.reader.tell('bolt', c.name, !mine.length ? 'Canon à ballons' : this.touch.value ? 'Canon\u00a0! Touchez le chronomètre' : 'Canon\u00a0! Touche C pour le vôtre');
     });
+  }
+
+  /** money won and spent on this device */
+  private money(events: readonly MatchEvent[]): void {
+    const { session } = this.ctx, { mode } = session.config;
+    if (mode !== 'match' && mode !== 'shootout') return;
+    let won = 0;
+    for (const e of events) {
+      won += rewardOf(e, this.sides);
+      if (e.type === 'bribe' && session.localControllers.includes(e.value ?? -1)) { earn(-refereePrice(this.paid.value)); this.paid.value++; }
+    }
+    const { result } = session;
+    if (result && !this.settled) { this.settled = true; if (session.net?.cut !== true) won += finalReward(result.winner, this.sides); }
+    if (won) { this.won.value += won; earn(won); }
+  }
+
+  /** the B key or a press on the money: the referee whistles for him, against money of the game */
+  payReferee(): void {
+    const { session } = this.ctx, { phase } = session.frame, price = refereePrice(this.paid.value), say = (text: string) => this.reader.tell('info', 'Arbitre', text);
+    if (!session.payReferee) return;
+    if (!session.localControllers.length) { say('Il faut diriger un joueur'); return; }
+    if (session.config.mode !== 'match' || phase === Phase.Shootout) { say('Seulement pendant un match'); return; }
+    if (wallet.value < price) { say(`Il demande ${euros(price)}, vous avez ${euros(wallet.value)}`); return; }
+    if (!session.payReferee(0)) say('Attendez la reprise du jeu');
   }
 
   /** hidden, the V key: a cartoon bomb falls on the court and gives a point to the person who asked for it */

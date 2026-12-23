@@ -129,6 +129,7 @@ export class Commentary {
       case 'twoMin': this.tell('twoMin', 4, c); break;
       case 'red': this.tell('red', 5, c); break;
       case 'timeout': this.tell('timeout', 3, c); break;
+      case 'bribe': this.tell('bribe', 4, c); break;
       case 'end': {
         const [a, b] = this.score, win: Side = a >= b ? 0 : 1;
         this.tell(a === b ? 'draw' : 'win', 6, { t: this.team(win), o: this.team((1 - win) as Side), score: this.scoreText(win), gap: Math.abs(a - b) });

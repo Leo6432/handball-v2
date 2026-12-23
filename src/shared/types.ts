@@ -459,6 +459,7 @@ export type EventType =
   | 'cannon'         // hidden toy cannon: throw, x y z = mouth
   | 'bomb'           // hidden cartoon bomb: dropped, x z = where it falls
   | 'blast'          // it explodes
+  | 'bribe'          // hidden: the referee was paid, side pid = by whom, value = his place in the controllers
   | 'buzzer'         // end of a period
   | 'end';           // end of the match
 
@@ -582,6 +583,8 @@ export interface IMatch {
   fireCannon?(index: number): boolean;
   /** hidden: a cartoon bomb falls for the controller `index` and gives him a point; false when it is not the moment */
   dropBomb?(index: number): boolean;
+  /** hidden: the referee whistles for the controller `index`; false when it is not the moment */
+  payReferee?(index: number): boolean;
   /** gives a side (or a controller) back to the AI, or to a human (online: a player leaves or joins) */
   setControllers(controllers: Controller[]): void;
 }

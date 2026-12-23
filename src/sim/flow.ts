@@ -483,7 +483,7 @@ export function callFoul(w: World, victim: Athlete, defender: Athlete, severity:
 const spot = { x: 0, z: 0 };
 
 /** Progressive punishment: warning, two minutes, exclusion after three times two minutes. */
-function punish(w: World, a: Athlete, severity: number): void {
+export function punish(w: World, a: Athlete, severity: number): void {
   const t = w.teams[a.side], m = a.member, who = { side: a.side, pid: m.pid, x: a.x, z: a.z };
   if (severity > 0.72 || (severity > 0.58 && (m.yellow > 0 || t.yellows >= RULES.maxYellowPerTeam))) {
     m.twoMin++;

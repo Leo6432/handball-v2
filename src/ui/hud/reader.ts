@@ -142,6 +142,7 @@ export class MatchReader {
     const other = e.other ? this.people.get(e.other) : undefined;
     const side = e.side ?? who?.side ?? -1;
     switch (e.type) {
+      case 'bribe': this.tell('info', 'Arbitre acheté', 'Jet de 7\u00a0m\u00a0!', side); break;
       case 'bomb': this.tell('bolt', 'Bombe', 'Tous à terre\u00a0!', side); break;
       case 'goal': {
         const g = (e.data ?? {}) as Partial<GoalInfo>;

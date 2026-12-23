@@ -5,6 +5,7 @@ import type { CameraMode, Settings } from '../../shared/contracts';
 import type { MatchResult, Side } from '../../shared/types';
 import { Button, Confirm, FocusScope, Icon, Segmented, Slider, Tabs, TeamCrest, Toggle, arcPath, cx, freeThrowPath, uiSound } from '../kit';
 import { NB } from '../lib/format';
+import { euros, refereePrice, wallet } from '../lib/wallet';
 import { LineupEditor } from '../lineup';
 import { staminaOf, unavailable } from './desk';
 import type { TeamDesk } from './desk';
@@ -108,6 +109,7 @@ function Pause({ model }: { model: HudModel }) {
         foot={<>
           <Button kind="quiet" icon="leave" class="h-leave" navKey="leave" onPress={() => leave(true)}>Quitter</Button>
           {session.fireCannon && session.localControllers.length > 0 && <Button kind="secondary" navKey="cannon" onPress={() => { close(); model.fireCannon(); }}>Sortir le canon</Button>}
+          {session.payReferee && match && session.localControllers.length > 0 && <Button kind="secondary" navKey="referee" onPress={() => { close(); model.payReferee(); }}>{`Payer l’arbitre (${euros(refereePrice(model.paid.value))})`}</Button>}
           {session.dropBomb && match && session.localControllers.length > 0 && <Button kind="secondary" navKey="bomb" onPress={() => { close(); model.dropBomb(); }}>Lâcher la bombe</Button>}
           <Button kind="primary" icon="play" autofocus navKey="resume" onPress={close}>Reprendre</Button>
         </>} />
@@ -145,7 +147,7 @@ function End({ model }: { model: HudModel }) {
   const { title, detail } = outcome(result, [config.teams[0].team.short, config.teams[1].team.short], frame.clock.period, model.desks.map((d) => d.side));
   return (
     <Sheet model={model} big name="Fin du match" tabs={['story', 'stats', 'players']}
-      head={<Hero model={model} title={net?.cut ? 'Match interrompu' : title} detail={detail} note={net?.cut ? net.notice || 'La connexion avec l’hôte est perdue.' : ''} beaten={result.winner === -1 || net?.cut ? -1 : ((1 - result.winner) as Side)} />}
+      head={<Hero model={model} title={net?.cut ? 'Match interrompu' : title} detail={detail} note={net?.cut ? net.notice || 'La connexion avec l’hôte est perdue.' : model.won.value ? `Argent gagné${NB}: ${euros(model.won.value)}. Vous avez ${euros(wallet.value)}.` : ''} beaten={result.winner === -1 || net?.cut ? -1 : ((1 - result.winner) as Side)} />}
       foot={<Button kind="primary" iconEnd="next" autofocus navKey="continue" onPress={quit}>Continuer</Button>} />
   );
 }

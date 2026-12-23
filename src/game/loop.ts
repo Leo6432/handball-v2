@@ -18,6 +18,8 @@ export interface Stage {
 
 /** longest real time given to the session for one image: after a pause of the browser the match resumes calmly */
 const MAX_DT = 0.1;
+/** speed of the match while a shot is aimed, and for how long at most, s */
+const AIM_PACE = 0.4, AIM_TIME = 1.6;
 /** `?vitesse=8` in the address: the match runs faster, for the tests of a whole match */
 const FASTER = Math.max(1, Math.min(40, Math.round(Number(new URLSearchParams(location.search).get('vitesse')) || 1)));
 
@@ -76,6 +78,16 @@ export async function runMatch(stage: Stage, req: PlayRequest, session: Session)
       resolve(result);
     };
 
+    // alone on this device, the time slows down while a shot is aimed
+    let pace = 1, aimed = 0;
+    const slowed = (dt: number): number => {
+      const { frame, localControllers: mine } = session, me = mine[0];
+      const aiming = session.canPause && mine.length === 1 && frame.phase === Phase.Play && frame.aim[me] !== null && !frame.cannons.some((c) => c.slot === frame.controlled[me]);
+      aimed = aiming ? aimed + dt : 0;
+      const to = aiming && aimed < AIM_TIME ? AIM_PACE : 1;
+      pace += (to - pace) * Math.min(1, dt * 14);
+      return dt * pace;
+    };
     let wasBlocked = false;
     const pending: MatchEvent[] = [];
     const image = (now: number) => {
@@ -89,11 +101,12 @@ export async function runMatch(stage: Stage, req: PlayRequest, session: Session)
         session.paused = session.canPause && (blocked || hidden || view.cinematic);
         const inputs = input.poll(view, session.frame, session.localControllers);
         pending.length = 0;
+        const slow = slowed(dt);
         for (let i = session.canPause ? FASTER : 1; i > 0; i--) {
-          session.update(dt, inputs);
+          session.update(slow, inputs);
           for (const e of session.drainEvents()) pending.push(e);
         }
-        const viewDt = blocked ? 0 : dt;
+        const viewDt = blocked ? 0 : slow;
         view.render(session.frame, pending, viewDt);
         if (!blocked) {
           audio.onEvents(pending, session.frame);

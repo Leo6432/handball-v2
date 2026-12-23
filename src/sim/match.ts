@@ -19,6 +19,7 @@ import { think } from './ai/brain';
 import { createPlan } from './ai/plan';
 import { createPath, stepBall } from './ball';
 import { dropBomb, updateBomb } from './bomb';
+import { bribe } from './bribe';
 import { cannonHeat, fireCannon, updateCannon } from './cannon';
 import { updateDuels } from './duel';
 import { judge, kickOff, startMatch, updateFlow } from './flow';
@@ -99,6 +100,7 @@ export class Match implements IMatch {
   fireCannon(index: number): boolean { return fireCannon(this.world, index); }
 
   dropBomb(index: number): boolean { return dropBomb(this.world, index); }
+  payReferee(index: number): boolean { return bribe(this.world, index); }
 
   setControllers(controllers: Controller[]): void {
     this.config.controllers = controllers;

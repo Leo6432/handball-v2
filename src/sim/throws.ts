@@ -180,7 +180,7 @@ export function releaseShot(w: World, a: Athlete, req: ShotRequest): void {
   const info = shotInfo(w, a, req);
   const goalX = COURT.halfLength * end;
   const distance = Math.hypot(goalX - hand.x, req.z - hand.z);
-  const sigma = shotError(a, distance, zoneQuality(a, info.zone), req.power);
+  const sigma = shotError(a, distance, zoneQuality(a, info.zone), req.power) * (a.human >= 0 ? T.errorHuman : 1);
   const z = req.z + rng.gauss() * sigma;
   const y = Math.max(BALL.radius, req.y + rng.gauss() * sigma * T.errorUp);
 

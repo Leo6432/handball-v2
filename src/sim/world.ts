@@ -823,6 +823,8 @@ export const TUNING = {
     /** error at the goal (1 sigma, m) = (a + b * distance) * lerp(c, d, quality) */
     error: [0.085, 0.021],
     errorSkill: [1.5, 0.8],
+    /** share of this error for a person who aims by himself */
+    errorHuman: 0.55,
     /** vertical error, share of the lateral one */
     errorUp: 0.75,
     /** multiplied by 1 + ... : closely marked, off balance or held, exhausted, full power */
@@ -859,23 +861,27 @@ export const TUNING = {
     outWing: 0.75,
     outSeven: 1.7,
     /** reaction after the release, quality 0 and 1, s */
-    react: [0.285, 0.178],
+    react: [0.265, 0.165],
     /** time won when he has read the arm of the shooter, and probability to read it, quality 0 and 1 */
     cueGain: 0.12,
     cue: [0.18, 0.56],
     /** probability to start on the wrong side, and time lost */
-    fooled: [0.3, 0.1],
+    fooled: [0.24, 0.08],
     fooledCost: 0.14,
     /** error of the hand (1 sigma, m) */
-    error: [0.2, 0.09],
+    error: [0.17, 0.075],
     /** hand and foot speed, m/s */
-    hand: [5.2, 7.8],
+    hand: [5.6, 8.2],
     /** reach on each side without and with a push of the legs, m */
     reach: 1.15,
     push: 0.5,
     /** radius covered by a hand with the forearm, by the trunk, m (without the ball) */
     handRadius: 0.1,
     trunkRadius: 0.21,
+    /** back on his feet this long after the ball passed him, when the play goes on, s */
+    up: 0.34,
+    /** he runs back when he is this far from his place and the other team has the ball, m */
+    hurry: 0.9,
     /** share of the touched balls that he keeps: slow ball in front of him */
     hold: 0.42,
   },

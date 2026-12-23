@@ -19,7 +19,7 @@ import type {
 import { BitReader, BitWriter } from './bits';
 
 /** to increase each time a packet or a message changes: devices with different versions refuse to play together */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 /** first byte of a packet */
 export const KIND = { snapshot: 1, input: 2, ping: 3, pong: 4, json: 16, stats: 17, result: 18 } as const;
@@ -40,7 +40,7 @@ export const MAX_SAMPLES = 15;
 const EVENT_TYPES = [
   'whistle', 'phase', 'throwOff', 'pass', 'catch', 'fumble', 'bounce', 'dribble', 'shot', 'goal', 'save', 'frame', 'miss', 'block', 'net',
   'steal', 'turnover', 'contact', 'foul', 'freeThrow', 'sevenMetre', 'yellow', 'twoMin', 'red', 'back', 'timeout', 'sub', 'passiveOn',
-  'passiveOff', 'step', 'buzzer', 'end', 'cannon', 'bomb', 'blast',
+  'passiveOff', 'step', 'buzzer', 'end', 'cannon', 'bomb', 'blast', 'bribe',
 ] as const satisfies readonly EventType[];
 const DEFENCES = ['6-0', '5-1', '3-2-1', '4-2', 'man'] as const satisfies readonly DefenceSystem[];
 const PLAYS = ['auto', 'circulation', 'croise', 'ecran', 'rentree', 'isolation', 'kempa'] as const satisfies readonly AttackPlay[];
