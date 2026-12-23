@@ -196,5 +196,5 @@ function gather(w: World, a: Athlete): void {
 /** suspended or replaced: leaves by the substitution zone */
 export function leave(w: World, a: Athlete): void {
   a.mind.task = 'leave';
-  goTo(w, a, -w.teams[a.side].dir * 2.2, COURT.halfWidth + 0.8, { stance: Stance.Leaving, pace: 0.9, through: true });
+  goTo(w, a, -w.teams[a.side].dir * 2.2, COURT.halfWidth + 0.8, { stance: Stance.Leaving, pace: a.next ? 0.9 : 1, through: true });
 }

@@ -49,9 +49,10 @@ export interface Session {
   setTactics(side: Side, tactics: Partial<Tactics>): void;
   requestTimeout(side: Side): void;
   substitute(side: Side, outPid: string, inPid: string): void;
-  /** hidden toy cannon; `index` = place in localControllers. Online everybody may take his own, and the others are told */
-  toggleCannon?(index: number): boolean;
+  /** hidden toy cannon: takes it out if needed and throws; `index` = place in localControllers */
   fireCannon?(index: number): boolean;
+  /** hidden cartoon bomb; `index` = place in localControllers. Online everybody may ask for one: the host decides, true = asked */
+  dropBomb?(index: number): boolean;
   /** online only: state of the connection, for the HUD */
   readonly net?: NetInfo;
   dispose(): void;

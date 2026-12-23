@@ -52,7 +52,7 @@ export class LocalSession implements Session {
   setTactics(side: Side, tactics: Partial<Tactics>): void { this.match.setTactics(side, tactics); }
   requestTimeout(side: Side): void { this.match.requestTimeout(side); }
   substitute(side: Side, outPid: string, inPid: string): void { this.match.substitute(side, outPid, inPid); }
-  toggleCannon(index: number): boolean { return this.match.toggleCannon?.(index) ?? false; }
   fireCannon(index: number): boolean { return this.match.fireCannon?.(index) ?? false; }
+  dropBomb(index: number): boolean { return this.match.dropBomb?.(index) ?? false; }
   dispose(): void { this.events = []; }
 }

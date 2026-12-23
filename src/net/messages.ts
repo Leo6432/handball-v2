@@ -60,8 +60,8 @@ export type HostMessage =
 
 export type Order =
   | { o: 'skip' } | { o: 'timeout' } | { o: 'tactics'; t: Record<string, unknown> } | { o: 'sub'; out: string; in: string }
-  /** toy cannon of this guest: taken out or put away, throw */
-  | { o: 'cannon'; on: boolean } | { o: 'fire' };
+  /** toy cannon and hidden bomb of this guest */
+  | { o: 'fire' } | { o: 'bomb' };
 
 export type GuestMessage =
   | { k: 'hello'; v: number; db: string; name: string; token: string; assist: 0 | 1 | 2 }
@@ -108,8 +108,7 @@ const MATCHES = 1e9;
 
 function readOrder(v: unknown): Order | null {
   if (!isRecord(v)) return null;
-  if (v.o === 'skip' || v.o === 'timeout' || v.o === 'fire') return { o: v.o };
-  if (v.o === 'cannon' && isFlag(v.on)) return { o: 'cannon', on: v.on };
+  if (v.o === 'skip' || v.o === 'timeout' || v.o === 'fire' || v.o === 'bomb') return { o: v.o };
   if (v.o === 'tactics' && isRecord(v.t)) return { o: 'tactics', t: v.t };
   if (v.o === 'sub' && isText(v.out, 60) && isText(v.in, 60)) return { o: 'sub', out: v.out, in: v.in };
   return null;

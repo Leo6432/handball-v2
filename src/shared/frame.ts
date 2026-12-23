@@ -30,7 +30,7 @@ export function createFrame(): FrameState {
     ball: createBall(),
     players: Array.from({ length: 14 }, (_, i) => createPlayerFrame(i)),
     referees: [createReferee(), createReferee()],
-    passive: 0, controlled: [], charge: [], aim: [], spot: null, cannons: [], shells: [],
+    passive: 0, controlled: [], charge: [], aim: [], spot: null, cannons: [], shells: [], bomb: null,
   };
 }
 
@@ -51,6 +51,7 @@ export function copyFrame(a: FrameState, out: FrameState): FrameState {
   out.spot = a.spot ? { ...a.spot } : null;
   if (a.cannons.length || out.cannons.length) out.cannons = a.cannons.map((c) => ({ ...c }));
   if (a.shells.length || out.shells.length) out.shells = a.shells.map((s) => ({ ...s }));
+  out.bomb = a.bomb ? { ...a.bomb } : null;
   return out;
 }
 
@@ -72,6 +73,7 @@ export function lerpFrame(a: FrameState, b: FrameState, t: number, out: FrameSta
     const p = a.shells.find((s) => s.id === o.id);
     if (p) { o.x = lerp(p.x, o.x, t); o.y = lerp(p.y, o.y, t); o.z = lerp(p.z, o.z, t); }
   }
+  if (out.bomb && a.bomb && a.bomb.t <= out.bomb.t) out.bomb.t = lerp(a.bomb.t, out.bomb.t, t);
   for (let i = 0; i < 14; i++) {
     const p = a.players[i], q = b.players[i], o = out.players[i];
     if (!p.on || !q.on || p.pid !== q.pid || Math.abs(p.x - q.x) + Math.abs(p.z - q.z) > 2.5) continue;

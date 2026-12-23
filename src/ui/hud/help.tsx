@@ -44,14 +44,15 @@ function Keys({ input, devices }: { input: InputManager; devices: readonly Devic
   );
 }
 
-/** the television picture: the goal on the right, and what each direction does while the shot is loaded */
+/** the goal as the shooter sees it, like the small one drawn next to him, and what each direction does */
 function AimDrawing() {
   return (
-    <svg class="h-aim" viewBox="0 0 300 150" role="img" aria-label={`Attaque vers la droite${NB}: haut = poteau éloigné, bas = poteau proche, vers le but = tir haut, vers l’arrière = tir au ras du sol`}>
-      <g transform="translate(300 75) rotate(90) scale(11)"><path d={`${arcPath(6)}Z`} fill="var(--area)" /><path d={arcPath(6)} fill="none" stroke="var(--line)" stroke-width=".22" /></g>
-      <path d="M299 58.500V91.500" stroke="var(--line)" stroke-width="5" />
-      <g transform="translate(112 75)" stroke="currentColor" stroke-width="3" fill="none"><path d="M0-14V-34M-6-28L0-34 6-28M0 14V34M-6 28L0 34 6 28M14 0H34M28-6L34 0 28 6M-14 0H-34M-28-6L-34 0-28 6" /><circle r="7" fill="var(--resin)" stroke="none" /></g>
-      <g fill="currentColor" text-anchor="middle"><text x="112" y="28">Poteau éloigné</text><text x="112" y="132">Poteau proche</text><text x="152" y="80" text-anchor="start">En haut</text><text x="72" y="80" text-anchor="end">Au sol</text></g>
+    <svg class="h-aim" viewBox="0 0 300 150" role="img" aria-label={`Le but vu par le tireur${NB}: haut = tir en haut, bas = tir au sol, gauche et droite = le poteau de ce côté`}>
+      <path d="M72 128V22H228V128" fill="none" stroke="var(--line)" stroke-width="6" />
+      <rect x="138" y="42" width="24" height="86" rx="12" fill="currentColor" opacity=".25" />
+      <g transform="translate(150 78)" stroke="currentColor" stroke-width="3" fill="none"><path d="M0-14V-34M-6-28L0-34 6-28M0 14V34M-6 28L0 34 6 28M14 0H34M28-6L34 0 28 6M-14 0H-34M-28-6L-34 0-28 6" /></g>
+      <circle cx="88" cy="38" r="8" fill="var(--resin)" />
+      <g fill="currentColor" text-anchor="middle"><text x="150" y="13">En haut</text><text x="150" y="146">Au sol</text><text x="34" y="82">Gauche</text><text x="264" y="82">Droite</text></g>
     </svg>
   );
 }
@@ -65,9 +66,9 @@ export function Commands({ input, devices }: { input: InputManager; devices: rea
       <section class="h-aim-rule">
         <div>
           <h3 class="t-head">Viser pendant le tir</h3>
-          <p>La direction se lit à l’écran. En travers de l’attaque, elle choisit le poteau{NB}; vers le but, le tir monte{NB}; vers l’arrière, il part au ras du sol. Sans direction, le joueur cherche le coin libre.</p>
+          <p>Maintenez Tir{NB}: un petit but apparaît près du joueur, comme le voit le tireur. Haut, bas, gauche, droite y déplacent la cible{NB}; elle reste en place jusqu’au tir. Sans direction, le joueur cherche le coin libre.</p>
           {others.some((d) => d.startsWith('pad')) && <p class="t-soft">Le stick droit vise directement dans le but, comme le voit le tireur.</p>}
-          {others.some((d) => !d.startsWith('pad')) && devices.length === 1 && <p class="t-soft">La souris vise aussi{NB}: placez-la sur le but, clic gauche pour armer.</p>}
+          {others.some((d) => !d.startsWith('pad')) && devices.length === 1 && <p class="t-soft">Souris{NB}: maintenez le clic gauche, bougez la souris pour déplacer la cible, relâchez pour tirer.</p>}
         </div>
         <AimDrawing />
       </section>

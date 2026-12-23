@@ -51,7 +51,7 @@ function Possession({ state }: { state: HudState }) {
 }
 
 /**
- * Hidden button: a press on the clock takes out the toy cannon or puts it away. Nothing shows it, on purpose. At the press and not at the
+ * Hidden button: a press on the clock takes out the toy cannon and throws, like the C key. Nothing shows it, on purpose. At the press and not at the
  * click: with a thumb already on the stick, a phone sends no click for the second finger. data-solid: the mouse does not throw the ball there.
  */
 const secret = (press: () => void) => ({ 'data-solid': '', onPointerDown: (e: PointerEvent) => { if (e.button === 0) press(); } });

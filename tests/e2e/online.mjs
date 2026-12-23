@@ -26,10 +26,11 @@ if (code) {
   if (await go.count()) await go.click();
   for (let i = 0; i < 3; i++) { await a.waitForTimeout(6000); await a.screenshot({ path: `${out}/o-a${i + 2}.png` }).catch(() => 0); await b.screenshot({ path: `${out}/o-b${i + 2}.png` }).catch(() => 0); }
   await say(a, 'A'); await say(b, 'B');
-  // toy cannon: B takes his, A is told and takes his too
+  // toy cannon: B takes his, A is told and takes his too; then the bomb of B
   const note = async (p) => (await p.locator('.h-note').allInnerTexts()).join(' ').replace(/\s+/g, ' ');
   await b.keyboard.press('c'); await b.waitForTimeout(400); console.log('B after C:', await note(b)); await a.waitForTimeout(900); console.log('A is told:', await note(a));
   await a.keyboard.press('c'); await a.waitForTimeout(400); console.log('A after C:', await note(a)); await b.waitForTimeout(900); console.log('B is told:', await note(b));
+  await b.keyboard.press('v'); await a.waitForTimeout(1500); console.log('bomb, A is told:', await note(a));
   for (let i = 0; i < 3; i++) { await a.keyboard.press('k'); await b.keyboard.press('k'); await a.waitForTimeout(500); await a.screenshot({ path: `${out}/o-ca${i}.png` }); await b.screenshot({ path: `${out}/o-cb${i}.png` }); }
 }
 console.log([...new Set(log)].slice(0, 8).join('\n') || 'no error');

@@ -6,11 +6,11 @@ import { angleDiff, clamp, clamp01, lerp } from '../shared/math';
 import { Btn, NO_INPUT, Phase, Stance } from '../shared/types';
 import type { AttackPlay, Controller, DefenceSystem, PlayerInput } from '../shared/types';
 import { bestPass, chooseAim, shotFor } from './ai/carrier';
-import { fireCannon } from './cannon';
 import { runToBall } from './ai/chase';
 import { passRisk } from './sense';
 import { seriesKeeper, seriesSlot } from './series';
-import { TUNING, first, holderOf, inOwnArea, isKeeper, plays } from './world';
+import { aimFoam, cannonHeat, fireCannon, restCannon } from './cannon';
+import { TUNING, banished, first, holderOf, inOwnArea, isKeeper, plays } from './world';
 import type { Athlete, PassRequest, Pilot, World } from './world';
 
 const PLAYS: readonly AttackPlay[] = ['auto', 'circulation', 'croise', 'ecran', 'rentree', 'isolation', 'kempa'];
@@ -20,7 +20,7 @@ const SYSTEMS: readonly DefenceSystem[] = ['6-0', '5-1', '3-2-1', '4-2', 'man'];
 const THROW_PATIENCE = 4, KEEPER_PATIENCE = 8;
 
 export const createPilot = (controller: Controller): Pilot => ({
-  controller, slot: -1, btn: 0, loading: -1, charge: 0, aim: null, switchedAt: 0, passing: -1, calls: false, cannon: false, firedAt: -9,
+  controller, slot: -1, btn: 0, loading: -1, charge: 0, aim: null, switchedAt: 0, passing: -1, calls: false, cannon: false, firedAt: -9, cannonAt: -9, aiming: false, heading: null, direct: false, foe: -1,
 });
 
 /** Called when the controllers change: the athletes go back to the brain first. */
@@ -36,14 +36,36 @@ export function updateHumans(w: World, inputs: readonly PlayerInput[]): void {
     choose(w, p, k, (input.btn & Btn.Pass) !== 0 && (p.btn & Btn.Pass) === 0);
     menuButtons(w, p, input);
     const a = p.slot >= 0 ? w.athletes[p.slot] : null;
+    restCannon(w, p);
     if (a && humanDrives(w, a)) {
       const cannon = p.cannon && !isKeeper(a); // the toy cannon is out: the button of the shot throws with it
+      const target = p.aim;
       act(w, a, p, cannon ? { ...input, btn: input.btn & ~Btn.Shoot } : input);
-      if (cannon && pressed(p, input, Btn.Shoot)) fireCannon(w, k);
+      if (cannon) holdCannon(w, a, p, k, input, target); else { p.aiming = false; p.foe = -1; }
     }
-    else { p.loading = -1; p.charge = 0; p.passing = -1; if (p.aim) p.aim = null; }
+    else { p.loading = -1; p.charge = 0; p.passing = -1; p.aiming = false; p.foe = -1; if (p.aim) p.aim = null; }
     p.btn = input.btn;
   }
+}
+
+/** Toy cannon: with the ball it is aimed like a shot and throws when the button is released; without it the foam leaves at once, in a burst while the button is held. */
+function holdCannon(w: World, a: Athlete, p: Pilot, index: number, input: PlayerInput, target: [number, number] | null): void {
+  const down = (input.btn & Btn.Shoot) !== 0;
+  if (w.ball.owner !== a.slot) {
+    p.aiming = false;
+    aimFoam(w, a, p, input);
+    if (down) fireCannon(w, index);
+    return;
+  }
+  p.foe = -1;
+  if (pressed(p, input, Btn.Shoot)) p.aiming = true;
+  if (!p.aiming) return;
+  p.aim = target;
+  p.aim = aimPoint(w, a, p, input);
+  p.charge = 1 - cannonHeat(w, p);
+  if (down) return;
+  fireCannon(w, index);
+  p.aiming = false; p.aim = null; p.charge = 0;
 }
 
 /** The human moves his player while the ball is live, and when he has a throw to make. */
@@ -61,6 +83,7 @@ export function humanDrives(w: World, a: Athlete): boolean {
 
 function choose(w: World, p: Pilot, index: number, asks: boolean): void {
   const side = p.controller.side, start = first(side);
+  if (!w.live && !asks && p.slot >= 0 && banished(w.athletes[p.slot])) return; // two minutes: he stays with his player until the bench
   let slot = p.slot;
   if (w.series) {
     const mates = w.pilots.filter((o) => o.controller.side === side);

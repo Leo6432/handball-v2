@@ -91,7 +91,7 @@ describe('createInput', () => {
     expect(input.label('keyboard2', 'shoot')).toBe('Num 5');
   });
 
-  it('aims while the shot is loaded: up on the screen = far post, and the run goes on', () => {
+  it('aims while the shot is loaded: up = high in the goal, and the run goes on', () => {
     input.assign(['keyboard1']);
     input.setInMatch(true);
     page.key('keydown', 'KeyD');
@@ -101,12 +101,12 @@ describe('createInput', () => {
     page.key('keyup', 'KeyD');
     page.key('keydown', 'KeyW');
     const p = poll()[0];
-    expect(p.aimSide).toBeLessThan(-0.8);
+    expect(p.aimHigh).toBeGreaterThan(0.8);
     expect(p.mx).toBeCloseTo(1);
     page.key('keyup', 'KeyK');
     const after = poll()[0];
     expect(after.btn).toBe(0);
-    expect(after.aimSide).toBeLessThan(-0.8);
+    expect(after.aimHigh).toBeGreaterThan(0.8);
   });
 
   it('in defence the same button does not take the stick away', () => {

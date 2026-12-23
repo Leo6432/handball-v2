@@ -142,10 +142,15 @@ export class MatchReader {
     const other = e.other ? this.people.get(e.other) : undefined;
     const side = e.side ?? who?.side ?? -1;
     switch (e.type) {
+      case 'bomb': this.tell('bolt', 'Bombe', 'Tous à terre\u00a0!', side); break;
       case 'goal': {
         const g = (e.data ?? {}) as Partial<GoalInfo>;
         const assist = g.assist ? this.people.get(g.assist) : undefined;
         this.queue.drop();
+        if (g.bomb) {
+          this.queue.push({ kind: 'goal', side, label: 'Bombe', title: '+1 point', detail: this.config.teams[side === 1 ? 1 : 0].team.short, priority: PRIORITY.goal, time: 3.6, least: 1.6 });
+          break;
+        }
         this.queue.push({
           kind: 'goal', side, num: who?.num, keeper: who?.keeper, label: g.count ? `${ordinal(g.count)} but` : 'But', title: who?.name ?? this.config.teams[side === 1 ? 1 : 0].team.short,
           detail: shotName(g) + (assist && assist.pid !== e.pid && g.zone !== 'sept' ? `, passe ${of(assist.name)}` : ''),

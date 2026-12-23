@@ -19,7 +19,7 @@ import type {
 import { BitReader, BitWriter } from './bits';
 
 /** to increase each time a packet or a message changes: devices with different versions refuse to play together */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 /** first byte of a packet */
 export const KIND = { snapshot: 1, input: 2, ping: 3, pong: 4, json: 16, stats: 17, result: 18 } as const;
@@ -29,7 +29,7 @@ export const MAX_PACKET = 1150;
 /** people in one match */
 export const MAX_PEOPLE = 4;
 /** foam balls of the toy cannons in one picture */
-const MAX_SHELLS = 8;
+const MAX_SHELLS = 24;
 /** last samples of the inputs repeated in each packet: 0.25 s, so that a lost packet costs nothing */
 export const MAX_SAMPLES = 15;
 
@@ -40,7 +40,7 @@ export const MAX_SAMPLES = 15;
 const EVENT_TYPES = [
   'whistle', 'phase', 'throwOff', 'pass', 'catch', 'fumble', 'bounce', 'dribble', 'shot', 'goal', 'save', 'frame', 'miss', 'block', 'net',
   'steal', 'turnover', 'contact', 'foul', 'freeThrow', 'sevenMetre', 'yellow', 'twoMin', 'red', 'back', 'timeout', 'sub', 'passiveOn',
-  'passiveOff', 'step', 'buzzer', 'end', 'cannon',
+  'passiveOff', 'step', 'buzzer', 'end', 'cannon', 'bomb', 'blast',
 ] as const satisfies readonly EventType[];
 const DEFENCES = ['6-0', '5-1', '3-2-1', '4-2', 'man'] as const satisfies readonly DefenceSystem[];
 const PLAYS = ['auto', 'circulation', 'croise', 'ecran', 'rentree', 'isolation', 'kempa'] as const satisfies readonly AttackPlay[];
@@ -56,7 +56,7 @@ void complete;
 const WORDS = [
   'start', 'stop', 'double', 'post', 'bar', 'steps', 'time', 'dribble', 'area', 'charge', 'passive', 'out', 'pass', 'aile', 'six', 'neuf',
   'sept', 'contre', 'loin', 'zone', 'act', 'xg', 'lob', 'spin', 'emptyGoal', 'count', 'assist', 'score', 'hold', 'shot', 'reason', 'pid',
-  'side', 'kind', 'left', 'num', 'keeper',
+  'side', 'kind', 'left', 'num', 'keeper', 'bomb',
 ];
 const WORD_INDEX = new Map(WORDS.map((w, i) => [w, i]));
 
@@ -143,11 +143,13 @@ export class MatchCodec {
       if (w.flag(aim !== null)) { w.real(aim![0], -2.56, 0.01, 9); w.real(aim![1], 0, 0.01, 9); }
     }
     const cannons = f.cannons.slice(0, MAX_PEOPLE), shells = f.shells.slice(-MAX_SHELLS);
-    if (!w.flag(cannons.length + shells.length > 0)) return;
-    w.bits(cannons.length, 3);
-    for (const c of cannons) { w.bits(clamp(c.slot, 0, 13), 4); w.real(c.heat, 0, 1 / 31, 5); }
-    w.bits(shells.length, 4);
-    for (const s of shells) { w.bits(s.id & 1023, 10); putX(w, s.x); w.real(s.y, 0, 0.005, 12); putZ(w, s.z); }
+    if (w.flag(cannons.length + shells.length > 0)) {
+      w.bits(cannons.length, 3);
+      for (const c of cannons) { w.bits(clamp(c.slot, 0, 13), 4); w.real(c.heat, 0, 1 / 31, 5); w.bits(clamp(c.foe, -1, 13) + 1, 4); }
+      w.bits(shells.length, 5);
+      for (const s of shells) { w.bits(s.id & 1023, 10); putX(w, s.x); w.real(s.y, 0, 0.005, 12); putZ(w, s.z); }
+    }
+    if (w.flag(f.bomb !== null)) { putX(w, f.bomb!.x); putZ(w, f.bomb!.z); w.real(f.bomb!.t, 0, 0.01, 10); }
   }
 
   /** fills `out`, a frame made by createFrame() */
@@ -185,9 +187,10 @@ export class MatchCodec {
     }
     out.cannons = []; out.shells = [];
     if (r.flag()) {
-      for (let k = Math.min(r.bits(3), MAX_PEOPLE); k > 0; k--) out.cannons.push({ slot: Math.min(r.bits(4), 13), heat: r.real(0, 1 / 31, 5) });
-      for (let k = Math.min(r.bits(4), MAX_SHELLS); k > 0; k--) out.shells.push({ id: r.bits(10), x: getX(r), y: r.real(0, 0.005, 12), z: getZ(r) });
+      for (let k = Math.min(r.bits(3), MAX_PEOPLE); k > 0; k--) out.cannons.push({ slot: Math.min(r.bits(4), 13), heat: r.real(0, 1 / 31, 5), foe: Math.min(r.bits(4), 14) - 1 });
+      for (let k = Math.min(r.bits(5), MAX_SHELLS); k > 0; k--) out.shells.push({ id: r.bits(10), x: getX(r), y: r.real(0, 0.005, 12), z: getZ(r) });
     }
+    out.bomb = r.flag() ? { x: getX(r), z: getZ(r), t: r.real(0, 0.01, 10) } : null;
     return out;
   }
 

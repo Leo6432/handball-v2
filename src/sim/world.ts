@@ -7,6 +7,7 @@
  * Units: metres, seconds, radians, kilograms. Axes: src/shared/constants.ts. `time` is real time, `clock` is the match
  * clock (30 minutes a half whatever the real duration).
  */
+import type { Bomb } from './bomb';
 import type { Shell } from './cannon';
 import type { Series } from './series';
 import type { Act } from '../shared/actions';
@@ -509,9 +510,16 @@ export interface Pilot {
   passing: number;
   /** without the ball in attack: asks for it */
   calls: boolean;
-  /** hidden toy cannon (cannon.ts): on his shoulder, World.time of the last throw */
+  /** hidden toy cannon (cannon.ts): on his shoulder; World.time of the last throw and of the last use */
   cannon: boolean;
   firedAt: number;
+  cannonAt: number;
+  /** cannon with the ball: the button is down, he aims at the goal */
+  aiming: boolean;
+  /** cannon without the ball: wanted direction on the floor (null = no wish), given exactly by the mouse or roughly by the stick, and the opponent aimed at (slot, -1 = nobody) */
+  heading: number | null;
+  direct: boolean;
+  foe: number;
 }
 
 /** What a goalkeeper has read of the shot in progress (keeper.ts). */
@@ -538,6 +546,8 @@ export interface KeeperMind {
 export interface World {
   /** foam balls of the hidden toy cannon */
   shells: Shell[];
+  /** hidden cartoon bomb (bomb.ts) */
+  bomb: Bomb | null;
   readonly config: MatchConfig;
   readonly rng: Rng;
   tick: number;
@@ -609,6 +619,8 @@ export function inOwnArea(w: World, a: Athlete): boolean {
 }
 /** on the court and taking part in the game */
 export const plays = (a: Athlete) => a.on && !a.out;
+/** two minutes: still on his way to the bench, nobody replaces him */
+export const banished = (a: Athlete) => a.on && a.out && a.next === null;
 export const holderOf = (w: World): Athlete | null => (w.ball.owner < 0 ? null : w.athletes[w.ball.owner]);
 /** the seven slots of a side are contiguous: for (let i = first(side); i < first(side) + 7; i++) */
 export const first = (side: Side) => side * 7;
@@ -920,6 +932,8 @@ export const TUNING = {
     patience: 8,
     /** a loose ball that nobody takes is dead after this time */
     looseLimit: 7,
+    /** two minutes: the play waits at most this long for the punished player to leave the court */
+    leaving: 9,
     /** passive play: seconds of play without a threat before the warning */
     passiveAfter: 27,
     /** distance of the opponents at a throw, m */

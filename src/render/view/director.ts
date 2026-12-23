@@ -99,6 +99,8 @@ export const neededValue = (sinceLast: number): number => (sinceLast < LEAST_GAP
 const sideOf = (n: number): Side => (n === 1 ? 1 : 0);
 
 export class Director {
+  /** two minutes: the player who leaves, to be shown */
+  private punished = '';
   /** the game must wait */
   cinematic = false;
   /** progress of the wipe 0..1 for the overlay, null = none; `fade` replaces it for people who are sensitive to motion */
@@ -339,7 +341,9 @@ export class Director {
   /* ---------------- choice of the replays ---------------- */
 
   private watch(e: MatchEvent, frame: FrameState): void {
+    if (e.type === 'twoMin' && e.pid) this.punished = e.pid;
     if ((e.type !== 'goal' && e.type !== 'save') || e.side === undefined || !e.pid) return;
+    if ((e.data as GoalInfo | undefined)?.bomb) return; // the cloud is the picture
     const period = frame.clock.period, humans = this.config?.controllers ?? [];
     const o: Situation = {
       left: (period <= 2 ? RULES.half : RULES.extraHalf) - frame.clock.seconds, margin: Math.abs(frame.teams[0].score - frame.teams[1].score),
@@ -374,6 +378,10 @@ export class Director {
 
   /** has the moment come for the close-up of the scorer or for a replay? */
   private consider(frame: FrameState, dt: number): void {
+    if (this.punished) { // the play waits until he has left the court: the picture stays with him
+      if (this.config?.mode === 'match' && frame.phase !== Phase.Play && !this.live) this.play(0.7, [[new CloseUp(this.punished, { height: 2.9, push: 0.94, length: 3 }), 2.8]], frame);
+      this.punished = '';
+    }
     if (this.transition) return;
     const c = this.candidate, phase = frame.phase;
     if (phase === Phase.Goal && !this.celebrated && frame.phaseT > 0.95) { this.celebrated = true; this.celebration(frame); }

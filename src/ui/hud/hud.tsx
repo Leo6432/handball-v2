@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CreateHud, Hud, HudContext } from '../../shared/contracts';
 import type { FrameState, MatchEvent } from '../../shared/types';
 import { Button, FocusScope, Icon, cx, startNavigation } from '../kit';
-import { CannonButton, Tools } from './buttons';
+import { CannonButtons, Tools } from './buttons';
 import { LiveLayer } from './live';
 import { Banners, Caption, HintLines, Intro, Notes } from './lower';
 import { HudModel } from './model';
@@ -69,9 +69,9 @@ function View({ model }: { model: HudModel }) {
   const { settings, touch } = model;
   return (
     <FocusScope class="h-view" onPause={() => model.open('pause')}>
-      {free && board && (training ? <TrainingBoard state={state} keeper={config.mode === 'trainingKeeper'} onSecret={() => model.toggleCannon()} /> : <Scoreboard config={config} state={state} onSecret={() => model.toggleCannon()} />)}
+      {free && board && (training ? <TrainingBoard state={state} keeper={config.mode === 'trainingKeeper'} onSecret={() => model.fireCannon()} /> : <Scoreboard config={config} state={state} onSecret={() => model.fireCannon()} />)}
       {free && scene === 'play' && <Tools state={state} touch={touch.value} onPause={() => model.open('pause')} onTactic={() => model.changeTactic()} onTimeout={config.mode === 'match' ? () => model.askTimeout() : null} />}
-      {free && scene === 'play' && state.cannon.value && <CannonButton onFire={() => model.fireCannon(0)} />}
+      {free && scene === 'play' && touch.value && state.cannon.value && <CannonButtons onFire={() => model.fireCannon()} onBomb={config.mode === 'match' ? () => model.dropBomb() : null} />}
       {free && <div class="h-top"><Notice model={model} />{(board || scene === 'intro') && <Notes config={config} state={state} />}{(scene === 'play' || scene === 'intro') && <TurnAdvice model={model} />}</div>}
       {free && scene === 'play' && settings.value.hints && !touch.value && <HintLines state={state} many={session.localControllers.length > 1} />}
       {free && scene === 'intro' && config.mode === 'match' && <Intro config={config} state={state} />}

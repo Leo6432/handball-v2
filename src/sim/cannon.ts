@@ -1,17 +1,20 @@
 /**
  * Hidden extra: a toy cannon on the shoulder of the player driven by a human.
- * With the ball it throws the ball at the goal; without the ball it throws foam balls that knock the opponents over for a moment.
+ * With the ball it throws the ball at the goal; without the ball it throws foam balls that knock the opponents over for a moment, as fast as the
+ * button is pressed, or in a burst while it is held. The C key takes it out and fires; it puts itself away when nobody fires any more.
  */
-import { angleDiff } from '../shared/math';
+import { angleDiff, clamp } from '../shared/math';
 import { BALL, COURT, GRAVITY } from '../shared/constants';
 import { other } from '../shared/court';
 import { isDown } from '../shared/actions';
+import { Phase } from '../shared/types';
 import { endAct, fall } from './actions';
 import { chooseAim } from './ai/carrier';
 import { freeBall } from './hands';
 import { heightOf } from './skills';
 import { bodyPoint, releaseCannon } from './throws';
-import { emit, first, holderOf, plays } from './world';
+import { emit, first, holderOf, isKeeper, plays } from './world';
+import type { PlayerInput } from '../shared/types';
 import type { Athlete, Pilot, World } from './world';
 
 /** Foam ball in the air or on the floor. */
@@ -27,27 +30,32 @@ export interface Shell {
 
 /** mouth of the cannon, on the shoulder that does not throw: [forward, up, right] of the reference athlete */
 export const MUZZLE = [0.62, 1.66, -0.24] as const;
-/** seconds between two throws, speed of the foam, its longest life, how far it is aimed, seconds on the floor for the victim */
-const RELOAD = 0.65, SPEED = 30, LIFE = 2.4, RANGE = 27, REST = 0.7, MOST = 8;
+/** seconds between two throws, of the kick that is seen, without a throw before it is put away; speed of the foam, its longest life, how far it is aimed, seconds on the floor for the victim, most foam in the air */
+const RELOAD = 0.06, KICK = 0.3, AWAY = 5, SPEED = 32, LIFE = 1.5, RANGE = 27, REST = 0.7, MOST = 24;
 
-export function toggleCannon(w: World, index: number): boolean {
-  const p = w.pilots[index];
-  if (!p) return false;
-  p.cannon = !p.cannon;
-  return p.cannon;
+/** 1 just after a throw .. 0 at rest */
+export const cannonHeat = (w: World, p: Pilot) => clamp(1 - (w.time - p.firedAt) / KICK, 0, 1);
+
+/** nobody fires any more: the cannon goes away by itself */
+export function restCannon(w: World, p: Pilot): void {
+  if (p.cannon && !p.aiming && w.time - p.cannonAt > AWAY) p.cannon = false;
 }
 
-/** 1 just after a throw .. 0 loaded again */
-export const cannonHeat = (w: World, p: Pilot) => Math.max(0, 1 - (w.time - p.firedAt) / RELOAD);
+/** moments when nobody plays */
+const QUIET: readonly Phase[] = [Phase.Intro, Phase.HalfTime, Phase.Timeout, Phase.FullTime];
 
+/** Takes the cannon out if needed, and throws. True when the player has it. */
 export function fireCannon(w: World, index: number): boolean {
   const p = w.pilots[index], a = p && p.slot >= 0 ? w.athletes[p.slot] : null;
-  if (!a || !p.cannon || !plays(a) || isDown(a.act) || cannonHeat(w, p) > 0) return false;
+  if (!a || !plays(a) || isKeeper(a) || QUIET.includes(w.phase)) return false;
+  p.cannon = true;
+  p.cannonAt = w.time;
+  if (isDown(a.act) || w.time - p.firedAt < RELOAD) return true;
   const mine = w.ball.owner === a.slot, r = w.restart;
-  if (!w.live && !(mine && r && r.ready && r.taker === a.slot)) return false;
+  if (mine && !w.live && !(r && r.ready && r.taker === a.slot)) return true;
   p.firedAt = w.time;
   if (mine) throwBallAtGoal(w, a, p);
-  else throwFoam(w, a);
+  else throwFoam(w, a, p);
   return true;
 }
 
@@ -63,10 +71,17 @@ function throwBallAtGoal(w: World, a: Athlete, p: Pilot): void {
 
 const mouth = { x: 0, y: 0, z: 0 };
 
-function throwFoam(w: World, a: Athlete): void {
-  const i = a.intent, yaw = Math.hypot(i.mx, i.mz) > 0.3 ? Math.atan2(i.mz, i.mx) : a.yaw;
+/** Without the ball: PlayerInput.aimHigh / aimSide give a direction on the floor (x, z) when the mouse points, otherwise the stick does. */
+export function aimFoam(w: World, a: Athlete, p: Pilot, input: PlayerInput): void {
+  p.direct = Math.hypot(input.aimSide, input.aimHigh) > 0.5;
+  p.heading = p.direct ? Math.atan2(input.aimSide, input.aimHigh) : Math.hypot(input.mx, input.mz) > 0.3 ? Math.atan2(input.mz, input.mx) : null;
+  p.foe = victim(w, a, p)?.slot ?? -1;
+}
+
+function throwFoam(w: World, a: Athlete, p: Pilot): void {
+  const yaw = p.heading ?? a.yaw;
   bodyPoint(a, MUZZLE, mouth);
-  const v = victim(w, a, yaw);
+  const v = victim(w, a, p);
   let dx = Math.cos(yaw), dz = Math.sin(yaw), dy = 0.02;
   if (v) {
     const t = Math.hypot(v.x - mouth.x, v.z - mouth.z) / SPEED, x = v.x + v.vx * t - mouth.x, z = v.z + v.vz * t - mouth.z, l = Math.max(0.3, Math.hypot(x, z));
@@ -79,16 +94,17 @@ function throwFoam(w: World, a: Athlete): void {
   emit(w, 'cannon', { side: a.side, pid: a.member.pid, x: mouth.x, y: mouth.y, z: mouth.z });
 }
 
-/** the opponent in front of the player; the one who has the ball first */
-function victim(w: World, a: Athlete, yaw: number): Athlete | null {
+/** The opponent under the mouse, or the one in the direction of the stick; without any wish the closest. The one who has the ball comes first. */
+function victim(w: World, a: Athlete, p: Pilot): Athlete | null {
+  const yaw = p.heading ?? a.yaw, free = p.heading === null;
   const h = holderOf(w), start = first(other(a.side));
   let best: Athlete | null = null, bestV = Infinity;
   for (let s = start; s < start + 7; s++) {
     const o = w.athletes[s];
     if (!plays(o) || isDown(o.act)) continue;
     const d = Math.hypot(o.x - a.x, o.z - a.z), off = Math.abs(angleDiff(yaw, Math.atan2(o.z - a.z, o.x - a.x)));
-    if (d > RANGE || off > (o === h ? 1.1 : 0.6)) continue;
-    const v = off * 1.5 + d * 0.07 - (o === h ? 1.2 : 0);
+    if (d > RANGE || off > (free ? Math.PI : p.direct ? 0.08 + Math.atan2(0.9, d) : o === h ? 1.1 : 0.6)) continue;
+    const v = p.direct ? off : off * (free ? 0.3 : 1.5) + d * 0.07 - (o === h ? 1.2 : 0);
     if (v < bestV) { bestV = v; best = o; }
   }
   return best;

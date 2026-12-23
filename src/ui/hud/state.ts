@@ -21,6 +21,8 @@ export type Scene = 'play' | 'intro' | 'replay' | 'timeout' | 'half' | 'end';
 export type Throw = boolean | null;
 
 export interface HudState {
+  /** the hidden toy cannon is out */
+  cannon: Signal<boolean>;
   score: [Signal<number>, Signal<number>];
   clock: Signal<string>;
   period: Signal<number>;
@@ -36,8 +38,6 @@ export interface HudState {
   practice: Signal<{ tries: number; good: number }>;
   banner: Signal<Banner | null>;
   note: Signal<Note | null>;
-  /** the hidden toy cannon is out */
-  cannon: Signal<boolean>;
   caption: Signal<string>;
   scene: Signal<Scene>;
   /** presentation: 0 = the match, 1 and 2 = the two teams */

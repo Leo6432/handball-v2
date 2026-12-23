@@ -8,7 +8,7 @@ import type { FrameState } from '../../shared/types';
 interface Bodies { bone(id: number | string, bone: number, out: THREE.Vector3): boolean; }
 
 /** four people at most play online; foam balls in the air at the same time (cannon.ts of the engine) */
-const PEOPLE = 4, SHELLS = 8;
+const PEOPLE = 4, SHELLS = 24;
 const CORAL = '#f4683d', TEAL = '#0d4a55', RESIN = '#ffb81f', INK = '#0a1315';
 
 const plastic = (color: string, roughness = 0.42) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });

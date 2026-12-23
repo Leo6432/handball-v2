@@ -121,8 +121,6 @@ export class ClientSession implements Session {
   private losses = 0;
   private waiting: number[] = [];
   private linked = true;
-  /** his toy cannon is out */
-  private cannon = false;
   private say = { text: '', until: 0 };
 
   constructor(o: ClientOptions) {
@@ -317,7 +315,6 @@ export class ClientSession implements Session {
     this.base = this.statsCodec.nothing();
     this.pendingStats = [];
     if (this.loaded) this.o.send(writeMessage({ k: 'loaded', match: this.o.id }), true);
-    if (this.cannon) this.order({ o: 'cannon', on: true });
   }
 
   /** the host is gone for good: the score and the statistics of this instant remain */
@@ -455,6 +452,7 @@ export class ClientSession implements Session {
     return list;
   }
 
+  private firedAt = -Infinity;
   private order(order: Order): void {
     if (!this.closed && !this.result && this.o.you >= 0) this.o.send(writeMessage({ k: 'order', match: this.o.id, order }), true);
   }
@@ -464,14 +462,20 @@ export class ClientSession implements Session {
   setTactics(side: Side, tactics: Partial<Tactics>): void { if (side === this.side) this.order({ o: 'tactics', t: tactics as Record<string, unknown> }); }
   requestTimeout(side: Side): void { if (side === this.side) this.order({ o: 'timeout' }); }
   substitute(side: Side, outPid: string, inPid: string): void { if (side === this.side) this.order({ o: 'sub', out: outPid, in: inPid }); }
-  /** the host decides everything: the cannon appears and throws in his pictures */
-  toggleCannon(): boolean {
+  /** the host decides everything: the cannon and the bomb appear in his pictures */
+  fireCannon(): boolean {
     if (this.closed || this.result || this.o.you < 0) return false;
-    this.cannon = !this.cannon;
-    this.order({ o: 'cannon', on: this.cannon });
-    return this.cannon;
+    const now = this.o.env.now();
+    if (now - this.firedAt < 70) return true;
+    this.firedAt = now;
+    this.order({ o: 'fire' });
+    return true;
   }
-  fireCannon(): boolean { this.order({ o: 'fire' }); return this.cannon; }
+  dropBomb(): boolean {
+    if (this.closed || this.result || this.o.you < 0) return false;
+    this.order({ o: 'bomb' });
+    return true;
+  }
 
   dispose(): void {
     if (this.closed) return;

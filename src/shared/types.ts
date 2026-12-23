@@ -238,6 +238,7 @@ export interface PlayerInput {
    * aim inside the goal, only used while shooting (or while diving with a manual goalkeeper):
    * aimSide -1..1 = world z of the target inside the goal mouth (-1 = z -1.5, +1 = z +1.5)
    * aimHigh -1..1 = low .. high. 0,0 = no wish, the assist chooses.
+   * With the toy cannon out and without the ball: direction on the floor given by the mouse or the right stick, aimHigh = x, aimSide = z, length 1.
    */
   aimSide: number;
   aimHigh: number;
@@ -413,9 +414,11 @@ export interface FrameState {
   aim: ([number, number] | null)[];
   /** place of the restart (free throw, throw-in...) or null */
   spot: { x: number; z: number } | null;
-  /** hidden toy cannon: players who carry one, heat 1 = has just thrown .. 0 = loaded; and its foam balls */
-  cannons: { slot: number; heat: number }[];
+  /** hidden toy cannon: players who carry one, heat 1 = has just thrown .. 0 = at rest, foe = slot of the opponent it is aimed at, -1 = nobody; and its foam balls */
+  cannons: { slot: number; heat: number; foe: number }[];
   shells: { id: number; x: number; y: number; z: number }[];
+  /** hidden cartoon bomb and its cloud: place, seconds since it was dropped (BOMB); null = none */
+  bomb: { x: number; z: number; t: number } | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -454,6 +457,8 @@ export type EventType =
   | 'passiveOff'
   | 'step'           // foot plant worth a sound (stop, jump, landing), value = strength
   | 'cannon'         // hidden toy cannon: throw, x y z = mouth
+  | 'bomb'           // hidden cartoon bomb: dropped, x z = where it falls
+  | 'blast'          // it explodes
   | 'buzzer'         // end of a period
   | 'end';           // end of the match
 
@@ -474,6 +479,8 @@ export interface GoalInfo extends ShotInfo {
   count: number;
   assist?: string;
   score: [number, number];
+  /** the point of the hidden bomb, not a shot */
+  bomb?: boolean;
 }
 
 export interface MatchEvent {
@@ -571,9 +578,10 @@ export interface IMatch {
   requestTimeout(side: Side): void;
   /** changes made in the pause menu; applied at once when the ball is dead, otherwise at the next stoppage */
   substitute(side: Side, outPid: string, inPid: string): void;
-  /** hidden toy cannon of the controller `index`: takes or puts away (answer: he has it now), throws */
-  toggleCannon?(index: number): boolean;
+  /** hidden toy cannon of the controller `index`: takes it out if needed and throws; false when he cannot have it now */
   fireCannon?(index: number): boolean;
+  /** hidden: a cartoon bomb falls for the controller `index` and gives him a point; false when it is not the moment */
+  dropBomb?(index: number): boolean;
   /** gives a side (or a controller) back to the AI, or to a human (online: a player leaves or joins) */
   setControllers(controllers: Controller[]): void;
 }

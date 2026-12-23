@@ -108,6 +108,7 @@ export class Commentary {
         if (g?.score) this.score = [...g.score];
         const gap = this.score[side] - this.score[other];
         const full: Context = { ...c, score: this.scoreText(side), p: this.who(g?.assist), pass: !!g?.assist, n: g?.count ?? 1, v: Math.round(e.value ?? 0), gap, draw: gap === 0, lead: gap === 1 };
+        if (g?.bomb) { this.tell('bomb', 4, full); break; }
         this.tell(this.rng.next() < 0.62 || g?.emptyGoal ? GOAL[g?.emptyGoal ? 'loin' : g?.zone] ?? 'goalAny' : 'goalAny', 3, full);
         break;
       }

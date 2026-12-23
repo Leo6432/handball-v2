@@ -1,6 +1,7 @@
 /** Heart of the HUD: receives the images of the match, knows which panel is open and who owns the keys (the game or the panels). */
 import { batch, signal } from '@preact/signals';
 import type { Signal } from '@preact/signals';
+import { BOMB } from '../../shared/constants';
 import type { DeviceId, HudContext, Settings } from '../../shared/contracts';
 import { Btn, Phase } from '../../shared/types';
 import type { FrameState, MatchEvent, Side } from '../../shared/types';
@@ -39,9 +40,11 @@ export class HudModel {
   private halfDone = false;
   private endDone = false;
   private wantsTimeout = 0;
-  /** people whose cannon was announced */
-  private readonly armed = new Set<number>();
   private readonly stops: (() => void)[] = [];
+
+  /** people whose cannon was announced; time of the last picture with a cannon of this device */
+  private readonly armed = new Set<number>();
+  private cannonSeen = 0;
 
   constructor(readonly ctx: HudContext) {
     const { session, input, devices } = ctx, { config } = session;
@@ -60,13 +63,16 @@ export class HudModel {
     const blur = () => this.interrupt('');
     document.addEventListener('visibilitychange', away);
     window.addEventListener('blur', blur);
-    // C at any moment without a panel: play, presentation of the teams, replay. The release counts when something else kept the press
-    let heard = false;
+    // C fires the toy cannon as fast as it is pressed, or in a burst while it is held; V drops the bomb. The release counts when something else kept the press
+    const heard = new Set<string>();
     const key = (e: KeyboardEvent) => {
-      if ((e.code !== 'KeyC' && e.key?.toLowerCase() !== 'c') || e.ctrlKey || e.metaKey || e.altKey) return;
-      const first = e.type === 'keydown' ? !e.repeat && !heard : !heard;
-      heard = e.type === 'keydown';
-      if (first && this.panel.value === null) this.toggleCannon();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const which = e.code === 'KeyC' || e.key?.toLowerCase() === 'c' ? 'c' : e.code === 'KeyV' || e.key?.toLowerCase() === 'v' ? 'v' : '';
+      if (!which) return;
+      const known = heard.has(which), down = e.type === 'keydown';
+      if (down) heard.add(which); else heard.delete(which);
+      if (this.panel.value !== null) return;
+      if (which === 'c') { if (down || !known) this.fireCannon(); } else if (!known) this.dropBomb();
     };
     window.addEventListener('keydown', key, true);
     window.addEventListener('keyup', key, true);
@@ -105,7 +111,7 @@ export class HudModel {
       const c = audio.caption;
       s.caption.value = c && performance.now() < c.until ? c.text : '';
       this.phases(frame, time);
-      this.announceCannons(frame);
+      this.readCannons(frame);
       this.coach.update(frame, time, this.settings.value.hints);
     });
     this.timeoutAsked(frame);
@@ -225,35 +231,44 @@ export class HudModel {
     this.reader.tell('clock', 'Temps mort', left > 0 ? 'Accordé au prochain arrêt, avec le ballon' : 'Il n’en reste plus', side);
   }
 
-  /** hidden, the C key or a press on the clock: everybody on this device takes his cannon, or puts it away; it throws with the button of the shot. */
-  toggleCannon(): void {
-    const { session } = this.ctx, count = session.localControllers.length;
-    if (!count) { this.reader.tell('bolt', 'Canon à ballons', 'Il faut diriger un joueur'); return; }
-    if (!session.toggleCannon) return;
+  /** hidden, the C key or a press on the clock: takes out the cannon of everybody on this device and throws; it goes away by itself */
+  fireCannon(): void {
+    const { session } = this.ctx, count = session.localControllers.length, say = (text: string) => this.reader.tell('bolt', 'Canon', text);
+    if (!session.fireCannon) return;
+    if (!count) { say('Il faut diriger un joueur'); return; }
     let on = false;
-    for (let i = 0; i < count; i++) on = session.toggleCannon(i);
+    for (let i = 0; i < count; i++) on = session.fireCannon(i) || on;
+    if (on && !this.state.cannon.value) say(this.touch.value ? 'Bouton Canon pour tirer' : 'C en rafale, V\u00a0: bombe');
+    if (!on) say('Attendez la reprise du jeu');
     this.state.cannon.value = on;
-    const device = this.device(0), key = this.ctx.input.label(device, 'shoot');
-    const how = this.touch.value ? 'Bouton Canon pour tirer' : count > 1 ? 'Bouton de tir\u00a0: tirer, C\u00a0: ranger' : `${key}${device.startsWith('keyboard') ? ' ou clic' : ''}\u00a0: tirer, C\u00a0: ranger`;
-    this.reader.tell('bolt', 'Canon à ballons', on ? how : 'Rangé');
+    if (on) this.cannonSeen = performance.now();
   }
 
   /** online: when somebody takes out his cannon, the others learn how to have theirs. Once per person */
-  private announceCannons(frame: FrameState): void {
-    const { session } = this.ctx;
+  private readCannons(frame: FrameState): void {
+    const { session } = this.ctx, mine = session.localControllers;
+    const out = mine.some((id) => { const slot = frame.controlled[id]; return slot >= 0 && frame.cannons.some((c) => c.slot === slot); });
+    // online the answer of the host takes a moment
+    if (out) this.cannonSeen = performance.now();
+    else if (this.state.cannon.value && performance.now() - this.cannonSeen > 700) this.state.cannon.value = false;
     if (!session.net || !frame.cannons.length) return;
     frame.controlled.forEach((slot, i) => {
       if (slot < 0 || this.armed.has(i) || !frame.cannons.some((c) => c.slot === slot)) return;
       this.armed.add(i);
       const c = session.config.controllers[i];
-      if (!c || session.localControllers.includes(c.id)) return;
-      const how = !session.localControllers.length ? 'Canon à ballons' : this.touch.value ? 'Canon\u00a0! Touchez le chronomètre' : 'Canon\u00a0! Touche C pour le vôtre';
-      this.reader.tell('bolt', c.name, how);
+      if (!c || mine.includes(c.id)) return;
+      this.reader.tell('bolt', c.name, !mine.length ? 'Canon à ballons' : this.touch.value ? 'Canon\u00a0! Touchez le chronomètre' : 'Canon\u00a0! Touche C pour le vôtre');
     });
   }
 
-  fireCannon(index: number): void {
-    if (this.state.cannon.value && index >= 0) this.ctx.session.fireCannon?.(index);
+  /** hidden, the V key: a cartoon bomb falls on the court and gives a point to the person who asked for it */
+  dropBomb(): void {
+    const { session } = this.ctx, { frame } = session, say = (text: string) => this.reader.tell('bolt', 'Bombe', text);
+    if (!session.dropBomb) return;
+    if (!session.localControllers.length) { say('Il faut diriger un joueur'); return; }
+    if (session.config.mode !== 'match' || frame.phase === Phase.Shootout) { say('Seulement pendant un match'); return; }
+    if (frame.bomb) { if (frame.bomb.t > BOMB.fall) say('La suivante dans un instant'); return; }
+    if (!session.dropBomb(0)) say('Attendez la reprise du jeu');
   }
 
   quit(): void { this.ctx.onQuit(); }

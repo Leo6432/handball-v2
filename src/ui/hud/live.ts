@@ -29,6 +29,7 @@ class Tag {
   private readonly load: HTMLElement;
   private readonly goal: HTMLElement;
   private readonly dot: HTMLElement;
+  private readonly keeper: HTMLElement;
   private pid = '';
   private shown = false;
   private stamina = -1;
@@ -48,6 +49,7 @@ class Tag {
     this.fresh = make('i', '', make('span', 'h-tag-fresh', this.root));
     this.load = make('i', '', make('span', 'h-tag-load', this.root));
     this.goal = make('span', 'h-tag-goal', this.root);
+    this.keeper = make('b', '', this.goal);
     this.dot = make('i', '', this.goal);
   }
 
@@ -88,13 +90,18 @@ class Tag {
     }
   }
 
-  /** point of the goal seen by the shooter: x from -1 (left post) to 1, y from 0 (floor) to 1 (bar) */
-  target(x: number | null, y = 0): void {
-    const key = x === null ? '' : `${x.toFixed(2)} ${y.toFixed(2)}`;
+  /** Point of the goal seen by the shooter: x from -1 (left post) to 1, y from 0 (floor) to 1 (bar). `keeper` = place he covers on the same line, null when he is not in the way; `side`, `up` = where there is room for the drawing. */
+  target(x: number | null, y = 0, keeper: number | null = null, side = false, up = false): void {
+    const key = x === null ? '' : `${x.toFixed(2)} ${y.toFixed(2)} ${keeper?.toFixed(2)} ${side} ${up}`;
     if (key === this.aim) return;
     this.aim = key;
     this.goal.classList.toggle('is-on', x !== null);
-    if (x !== null) this.dot.style.transform = `translate(${(x * 50).toFixed(1)}cqw, ${(-y * 100).toFixed(1)}cqh)`;
+    if (x === null) return;
+    this.goal.classList.toggle('is-left', side);
+    this.goal.classList.toggle('is-up', up);
+    this.dot.style.transform = `translate(${(x * 50).toFixed(1)}cqw, ${(-y * 100).toFixed(1)}cqh)`;
+    this.keeper.hidden = keeper === null;
+    if (keeper !== null) this.keeper.style.transform = `translate(${(keeper * 50).toFixed(1)}cqw, 0)`;
   }
 }
 
@@ -243,8 +250,12 @@ export class LiveLayer {
       tag.state(p.stamina, charge);
       // seen from the side the mouth of the goal is a thin slot: the small one shows where the ball will go. On a screen it is above the thumb
       const aim = frame.aim[controller], dir = frame.teams[p.side].dir;
-      if (aim && !touch(controller)) tag.target(Math.max(-1, Math.min(1, (aim[0] * dir) / GOAL.halfWidth)), Math.max(0, Math.min(1, aim[1] / GOAL.height)));
-      else tag.target(null);
+      if (aim && !touch(controller)) {
+        const k = frame.players[(1 - p.side) * 7], way = COURT.halfLength * dir - p.x, ahead = (k.x - p.x) * dir;
+        const covers = k.on && ahead > 0.4 ? ((p.z + ((k.z - p.z) * way) / (k.x - p.x)) * dir) / GOAL.halfWidth : null;
+        tag.target(Math.max(-1, Math.min(1, (aim[0] * dir) / GOAL.halfWidth)), Math.max(0, Math.min(1, aim[1] / GOAL.height)),
+          covers !== null && Math.abs(covers) < 1.1 ? covers : null, tag.x > this.width * 0.8, tag.y > this.height * 0.8);
+      } else tag.target(null);
       tag.show(seen);
     });
     this.spread();

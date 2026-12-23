@@ -8,13 +8,14 @@ import * as THREE from 'three';
 import type { CharacterSpec, GameView, Quality, ScreenPoint, Session, Settings } from '../shared/contracts';
 import { POSITIONS } from '../shared/court';
 import { createFrame } from '../shared/frame';
-import { clamp, lerp } from '../shared/math';
+import { clamp, lerp, wrapAngle } from '../shared/math';
 import { hash } from '../shared/rng';
 import { Phase } from '../shared/types';
 import type { FrameState, Kit, MatchConfig, MatchEvent, PlayerData, PlayerInput } from '../shared/types';
 import type { AnimatorFactory, Arena, ArenaConfig, CharacterFactory, PostFx } from './types';
 import { BallView } from './view/ball';
 import { GameCamera } from './view/cameras';
+import { BombView } from './view/bomb';
 import { CannonView } from './view/cannon';
 import type { LocalPlayer } from './view/cameras';
 import { Director } from './view/director';
@@ -86,6 +87,7 @@ class View implements GameView {
   private arena: Arena | null = null;
   private ball: BallView | null = null;
   private cannon: CannonView | null = null;
+  private bomb: BombView | null = null;
   private lamps: { light: THREE.Light; full: number }[] = [];
   private dimmed = 0;
 
@@ -162,7 +164,8 @@ class View implements GameView {
     this.ball = new BallView();
     this.scene.add(this.ball.group);
     this.cannon = new CannonView();
-    this.scene.add(this.cannon.group);
+    this.bomb = new BombView();
+    this.scene.add(this.cannon.group, this.bomb.group);
 
     this.gameCamera.noteSticks(null); this.markers.sticks = null;
     this.governor.reset(this.quality);
@@ -208,6 +211,7 @@ class View implements GameView {
     this.people?.dispose(); this.people = null;
     this.ball?.dispose(); this.ball = null;
     this.cannon?.dispose(); this.cannon = null;
+    this.bomb?.dispose(); this.bomb = null;
     if (this.arena) { this.scene.remove(this.arena.group); this.arena.dispose(); this.arena = null; }
     this.scene.environment = null; this.scene.environmentIntensity = 1;
     this.lamps = [];
@@ -229,6 +233,8 @@ class View implements GameView {
     // the game camera goes on under the live shots, and waits with the match during a replay
     const game = this.gameCamera.update(frame, director.cinematic ? 0 : dt, camera.aspect);
     copyPose(shown.pose ?? game, this.pose);
+    this.bomb?.update(shown.frame, director.calm);
+    if (this.bomb && !shown.pose) this.feelBomb(this.bomb);
     this.applyPose();
     ball.update(shown.frame, people, shown.dt, SHUTTER * shown.speed, camera.position, !shown.replay);
     this.cannon?.update(shown.frame, people);
@@ -244,6 +250,7 @@ class View implements GameView {
     this.overlay.point(playing ? this.markers.tracked : [], this.toScreen, dt);
     this.overlay.wipeProgress = director.wipe;
     this.overlay.black = director.fade;
+    this.overlay.flash = this.bomb?.flash ?? 0;
 
     post.setFocus(this.pose.focus, this.pose.aperture);
     this.renderer.info.reset();
@@ -270,6 +277,23 @@ class View implements GameView {
     const k = lerp(1, 0.16, dark);
     for (const l of this.lamps) l.light.intensity = l.full * k;
     this.scene.environmentIntensity = k;
+  }
+
+  /** hidden bomb: the picture opens towards the roof to show it, and shakes */
+  private feelBomb(b: BombView): void {
+    const p = this.pose, t = performance.now() / 1000, at = b.group.position;
+    if (b.wide > 0) {
+      // the ball rolls away, the cloud stays in the picture
+      const off = wrapAngle(Math.atan2(at.z - p.z, at.x - p.x) - p.yaw);
+      p.yaw += clamp(off, -0.8, 0.8) * 0.8 * b.wide;
+      const fov = Math.min(75, p.fov * (1 + 0.75 * b.wide));
+      p.pitch += ((fov - p.fov) / 2) * (Math.PI / 180) * 0.75;
+      p.fov = fov;
+    }
+    if (b.shake > 0.003) {
+      p.x += Math.sin(t * 71) * b.shake * 0.5; p.y += Math.sin(t * 83 + 1) * b.shake * 0.5; p.z += Math.sin(t * 67 + 2) * b.shake * 0.4;
+      p.roll += Math.sin(t * 59) * b.shake * 0.06;
+    }
   }
 
   private applyPose(): void {

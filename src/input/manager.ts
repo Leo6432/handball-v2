@@ -8,9 +8,10 @@
  */
 import { COURT, GOAL } from '../shared/constants';
 import type { DeviceId, DeviceInfo, GameView, InputManager } from '../shared/contracts';
+import { clamp } from '../shared/math';
 import { Btn, NO_INPUT } from '../shared/types';
-import type { FrameState, PlayerInput } from '../shared/types';
-import { ShotAim, aimFromGoalFace, aimFromPointer, toWorld } from './aim';
+import type { FrameState, PlayerFrame, PlayerInput } from '../shared/types';
+import { AIM_EDGE, MouseTarget, ShotAim, aimFromGoalFace, aimFromPointer, facesCamera, floorDirection, toWorld } from './aim';
 import type { Aim, Project } from './aim';
 import { PAD_LABELS, TOUCH_LABELS } from './bindings';
 import type { PadLabel } from './bindings';
@@ -29,7 +30,12 @@ import { TouchControls } from './touch';
 /** the pads give no events: they are read more often than the images so that a short press is never missed */
 const PAD_PERIOD = 10;
 /** the mouse aims as long as it moved during this time */
-const MOUSE_MEMORY = 2500;
+const MOUSE_MEMORY = 2500, POINT_MEMORY = 8000;
+
+/** target drawn in the goal [z, y] -> axes of an aim. The margins are those of the engine with a usual assistance */
+const shownAim = (a: readonly [number, number] | null): Aim | null => a && {
+  side: clamp(a[0] / (GOAL.halfWidth - 0.24) / AIM_EDGE, -1, 1), high: clamp((((a[1] - 0.2) / (GOAL.height - 0.44)) * 2 - 1) / AIM_EDGE, -1, 1),
+};
 
 type MenuListener = (cmd: MenuCommand, device: DeviceId) => void;
 
@@ -61,6 +67,7 @@ class Manager implements InputManager {
   /** device in the hands of a person who plays alone */
   private active: DeviceId = 'keyboard1';
   private aims: ShotAim[] = [];
+  private readonly pointer = new MouseTarget();
   private given: PlayerInput[] = [];
   private inMatch = false;
   private host: HTMLElement | null = null;
@@ -205,7 +212,8 @@ class Manager implements InputManager {
       const attackDir = side === 0 || side === 1 ? frame.teams[side].dir : 1;
       // a goalkeeper looks at the shots of the others: the goal is behind him, the attack comes from the front
       const dir = isAttack(situation) ? attackDir : -attackDir;
-      const loading = (r.btn & Btn.Shoot) !== 0 && isAttack(situation);
+      const armed = athlete !== null && !athlete.ball && athlete.slot % 7 !== 0 && frame.cannons.some((c) => c.slot === athlete.slot);
+      const loading = (r.btn & Btn.Shoot) !== 0 && isAttack(situation) && !armed;
 
       const move = toWorld(r.x, r.y, view.screenUp, view.screenRight);
       if (r.flick && situation === 'ball' && !loading) {
@@ -214,9 +222,16 @@ class Manager implements InputManager {
         move.x = f.x; move.z = f.z;
         r.btn |= Btn.Feint;
       }
-      const direct = r.face ? aimFromGoalFace(r.face.x, r.face.y, dir) : loading && isKeyboard(device) ? this.mouseAim(view, dir, now) : null;
-      const still = situation === 'throw' || situation === 'keeper';
-      const a = this.aims[i].update({ now, mx: move.x, mz: move.z, direct, dir, loading, still });
+      const shown = loading ? shownAim(frame.aim[id] ?? null) : null;
+      const byMouse = isKeyboard(device) ? this.mouseAim(view, dir, now, loading, shown) : null;
+      const direct = armed ? null : r.face ? aimFromGoalFace(r.face.x, r.face.y, dir) : byMouse;
+      const mode = situation === 'throw' || situation === 'keeper' ? situation : 'run';
+      const a = this.aims[i].update({ now, mx: move.x, mz: move.z, sx: r.x, sy: r.y, direct, shown, dir, loading, mode });
+      if (armed) { // toy cannon without the ball: towards the pointer or the right stick
+        const to = r.face ? toWorld(r.face.x, r.face.y, view.screenUp, view.screenRight) : isKeyboard(device) ? this.pointAt(view, frame, athlete, now) : null;
+        const l = to ? Math.hypot(to.x, to.z) : 0;
+        a.side = to && l > 0.2 ? to.z / l : 0; a.high = to && l > 0.2 ? to.x / l : 0;
+      }
       if (device === 'touch') this.touch.show(situation, frame.charge[id] ?? 0, a.side * dir, a.high, now);
       return { mx: a.mx, mz: a.mz, aimSide: a.side, aimHigh: a.high, btn: r.btn };
     });
@@ -231,11 +246,20 @@ class Manager implements InputManager {
     return this.pads[padIndex(device)]?.read(now) ?? emptyReading();
   }
 
-  private mouseAim(view: Partial<Pick<GameView, 'project'>>, dir: number, now: number): Aim | null {
-    if (!view.project || !this.host || now - this.mouse.movedAt > MOUSE_MEMORY) return null;
-    const box = this.host.getBoundingClientRect();
-    const project: Project = (x, y, z) => view.project!(x, y, z);
-    return aimFromPointer(this.mouse.x - box.left, this.mouse.y - box.top, project, COURT.halfLength * dir, GOAL.halfWidth, GOAL.height);
+  private mouseAim(view: Partial<Pick<GameView, 'project'>>, dir: number, now: number, loading: boolean, shown: Aim | null): Aim | null {
+    if (!this.host || this.assigned.length !== 1) return null;
+    const box = loading ? this.host.getBoundingClientRect() : null, { x, y } = this.mouse;
+    const moved = this.pointer.update(loading, x, y, shown, dir, clamp((box?.height ?? 0) * 0.085, 45, 110));
+    if (!box || !view.project) return moved;
+    const project: Project = (px, py, pz) => view.project!(px, py, pz), goalX = COURT.halfLength * dir;
+    if (now - this.mouse.movedAt > MOUSE_MEMORY || !facesCamera(project, goalX, GOAL.halfWidth, GOAL.height)) return moved;
+    return aimFromPointer(x - box.left, y - box.top, project, goalX, GOAL.halfWidth, GOAL.height) ?? moved;
+  }
+
+  private pointAt(view: Partial<Pick<GameView, 'project'>>, frame: FrameState, me: PlayerFrame, now: number): { x: number; z: number } | null {
+    if (!view.project || !this.host || this.assigned.length !== 1 || now - this.mouse.movedAt > POINT_MEMORY) return null;
+    const box = this.host.getBoundingClientRect(), foes = frame.players.filter((p) => p.on && p.side !== me.side);
+    return floorDirection(this.mouse.x - box.left, this.mouse.y - box.top, (x, y, z) => view.project!(x, y, z), me, foes, Math.max(50, box.height * 0.09));
   }
 
   /* ---------------- menus ---------------- */

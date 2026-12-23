@@ -78,6 +78,18 @@ const SPOT_FRAGMENT = /* glsl */ `${COMMON}
     #include <colorspace_fragment>
   }`;
 
+const FOE_FRAGMENT = /* glsl */ `${COMMON}
+  void main() {
+    float r = length(vP);
+    vec2 q = abs(vP);
+    float ticks = max(min(q.x, q.y) - 0.03, max(0.42 - max(q.x, q.y), max(q.x, q.y) - 0.76));
+    vec4 c = vec4(uColor, max(band(r - 0.58, 0.035), fill(ticks)));
+    c = over(c, vec4(0.0, 0.0, 0.0, (1.0 - smoothstep(0.03, 0.14, abs(r - 0.58))) * 0.45));
+    if (c.a < 0.004) discard;
+    gl_FragColor = vec4(c.rgb, c.a * uAlpha);
+    #include <colorspace_fragment>
+  }`;
+
 const RETICLE_FRAGMENT = /* glsl */ `${COMMON}
   uniform float uCharge;
   void main() {
@@ -136,6 +148,9 @@ interface HumanMarks {
   ghost: Mark;
   receiver: Mark;
   reticle: Mark;
+  /** toy cannon: the opponent it is aimed at */
+  foe: Mark;
+  foeSlot: number;
   aim: number;
   aimZ: number;
   aimY: number;
@@ -194,15 +209,18 @@ export class Markers {
   }
 
   setLocals(locals: readonly LocalPlayer[]): void {
-    for (const h of this.humans) for (const m of [h.ring, h.ghost, h.receiver, h.reticle]) { this.group.remove(m.mesh); m.dispose(); }
+    for (const h of this.humans) for (const m of [h.ring, h.ghost, h.receiver, h.reticle, h.foe]) { this.group.remove(m.mesh); m.dispose(); }
     this.humans.length = 0;
     for (const l of locals) {
       const h: HumanMarks = {
         controller: l.controller, ring: new Mark(RING_FRAGMENT, 0.8, 4, false), ghost: new Mark(RING_FRAGMENT, 0.8, 3, true),
         receiver: new Mark(RECEIVER_FRAGMENT, 0.56, 4, false), reticle: new Mark(RETICLE_FRAGMENT, 0.34, 20, true),
+        foe: new Mark(FOE_FRAGMENT, 0.9, 5, true), foeSlot: -1,
         aim: 0, aimZ: 0, aimY: 1, receiverSlot: -1,
       };
-      for (const m of [h.ring, h.ghost, h.receiver]) m.mesh.rotation.x = -Math.PI / 2;
+      for (const m of [h.ring, h.ghost, h.receiver, h.foe]) m.mesh.rotation.x = -Math.PI / 2;
+      (h.foe.uniforms.uColor.value as THREE.Color).set('#ffb81f');
+      this.group.add(h.foe.mesh);
       for (const m of [h.ring, h.ghost, h.receiver, h.reticle]) { (m.uniforms.uColor.value as THREE.Color).set(controllerColor(l.controller)); this.group.add(m.mesh); }
       this.humans.push(h);
     }
@@ -214,7 +232,7 @@ export class Markers {
     this.tracked.length = 0;
     if (!visible) {
       // a cut: nothing fades over a close-up
-      for (const h of this.humans) for (const m of [h.ring, h.ghost, h.receiver, h.reticle]) { m.alpha = 0; m.mesh.visible = false; }
+      for (const h of this.humans) for (const m of [h.ring, h.ghost, h.receiver, h.reticle, h.foe]) { m.alpha = 0; m.mesh.visible = false; }
       this.spot.alpha = 0; this.spot.mesh.visible = false;
       return;
     }
@@ -228,7 +246,7 @@ export class Markers {
   private human(h: HumanMarks, frame: FrameState, dt: number, stick: { x: number; z: number } | null): void {
     const slot = frame.controlled[h.controller] ?? -1;
     const p = frame.players[slot];
-    if (!p || !p.on) { for (const m of [h.ring, h.ghost, h.receiver, h.reticle]) m.show(0, dt, this.time); return; }
+    if (!p || !p.on) { for (const m of [h.ring, h.ghost, h.receiver, h.reticle, h.foe]) m.show(0, dt, this.time); return; }
     this.tracked.push({ controller: h.controller, slot, color: controllerColor(h.controller), x: p.x, y: p.y, z: p.z });
     const charge = clamp01(frame.charge[h.controller] ?? 0);
     h.aim = dampAngle(h.aim, p.yaw, 12, dt);
@@ -248,6 +266,13 @@ export class Markers {
     const shown = frame.players[h.receiverSlot];
     if (shown?.on) h.receiver.mesh.position.set(shown.x, 0.013, shown.z);
     h.receiver.show(to ? 0.85 : 0, dt, this.time);
+
+    // toy cannon: who will be hit
+    const foe = p.ball ? -1 : frame.cannons.find((c) => c.slot === slot)?.foe ?? -1, aimedAt = frame.players[foe];
+    if (aimedAt?.on && foe !== h.foeSlot) { h.foe.alpha = Math.min(h.foe.alpha, 0.3); h.foeSlot = foe; }
+    const marked = frame.players[h.foeSlot];
+    if (marked?.on) h.foe.mesh.position.set(marked.x, 0.016, marked.z);
+    h.foe.show(aimedAt?.on ? 1 : 0, dt, this.time, 18);
 
     // reticle: in the plane of the goal, a little in front of the net and of the posts
     const aim = frame.aim[h.controller];

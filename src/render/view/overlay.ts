@@ -44,6 +44,8 @@ const WIPE_FRAGMENT = /* glsl */ `
 
 const FADE_FRAGMENT = /* glsl */ `uniform float uAlpha; void main() { gl_FragColor = vec4(0.008, 0.014, 0.018, uAlpha); }`;
 
+const FLASH_FRAGMENT = /* glsl */ `uniform float uAlpha; void main() { gl_FragColor = vec4(1.0, 0.96, 0.86, uAlpha); }`;
+
 const ARROW_FRAGMENT = /* glsl */ `
   uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;
   float tri(vec2 p) { p.y = abs(p.y); return max(dot(p - vec2(0.62, 0.0), normalize(vec2(1.0, 1.05))), -p.x - 0.28 + p.y * 0.0) ; }
@@ -85,6 +87,7 @@ export class Overlay {
   private readonly camera = new THREE.OrthographicCamera(0, 1, 0, 1, -1, 1);
   private readonly wipe: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly fade: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly light: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly arrows: Arrow[] = [];
   private readonly plane = new THREE.PlaneGeometry(2, 2);
   private readonly mark = markTexture();
@@ -94,6 +97,8 @@ export class Overlay {
   wipeProgress: number | null = null;
   /** 0 = the picture, 1 = black */
   black = 0;
+  /** white light of the hidden bomb, 0..1 */
+  flash = 0;
 
   constructor() {
     this.scene.matrixWorldAutoUpdate = true;
@@ -104,6 +109,7 @@ export class Overlay {
       return m;
     };
     this.fade = full(FADE_FRAGMENT, { uAlpha: { value: 0 } }, 5);
+    this.light = full(FLASH_FRAGMENT, { uAlpha: { value: 0 } }, 4);
     this.wipe = full(WIPE_FRAGMENT, {
       uT: { value: 0 }, uAspect: { value: 1.78 }, uMark: { value: this.mark },
       uFloor: { value: screenColor(FLOOR) }, uDeep: { value: screenColor(FLOOR_DEEP) }, uArea: { value: screenColor(AREA) }, uLine: { value: screenColor(LINE) },
@@ -152,7 +158,9 @@ export class Overlay {
     if (this.wipeProgress !== null) this.wipe.material.uniforms.uT.value = clamp01(this.wipeProgress);
     this.fade.visible = this.black > 0.003;
     this.fade.material.uniforms.uAlpha.value = clamp01(this.black);
-    if (!this.wipe.visible && !this.fade.visible && !this.arrows.some((a) => a.mesh.visible)) return;
+    this.light.visible = this.flash > 0.01;
+    this.light.material.uniforms.uAlpha.value = clamp01(this.flash);
+    if (!this.wipe.visible && !this.fade.visible && !this.light.visible && !this.arrows.some((a) => a.mesh.visible)) return;
     const auto = renderer.autoClear;
     renderer.autoClear = false;
     renderer.setRenderTarget(null);
@@ -161,7 +169,7 @@ export class Overlay {
   }
 
   dispose(): void {
-    this.plane.dispose(); this.mark.dispose(); this.wipe.material.dispose(); this.fade.material.dispose();
+    this.plane.dispose(); this.mark.dispose(); this.wipe.material.dispose(); this.fade.material.dispose(); this.light.material.dispose();
     for (const a of this.arrows) (a.mesh.material as THREE.Material).dispose();
     this.arrows.length = 0;
   }

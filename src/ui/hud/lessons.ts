@@ -23,7 +23,7 @@ export interface Hint { lesson: Lesson; control: Control; text: string; }
 const HINTS: Record<Lesson, Hint> = {
   pass: { lesson: 'pass', control: 'pass', text: 'Passe' },
   shoot: { lesson: 'shoot', control: 'shoot', text: 'Tir, maintenir pour armer' },
-  aim: { lesson: 'aim', control: 'aim', text: 'Viser' },
+  aim: { lesson: 'aim', control: 'aim', text: 'Viser dans le petit but' },
   feint: { lesson: 'feint', control: 'feint', text: 'Feinte' },
   special: { lesson: 'special', control: 'special', text: `Avec Tir${NB}: lob ou roucoulette` },
   sprint: { lesson: 'sprint', control: 'sprint', text: 'Sprint' },
