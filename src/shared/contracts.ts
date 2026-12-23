@@ -96,6 +96,12 @@ export interface GameView {
   noteInputs?(inputs: readonly PlayerInput[]): void;
   /** optional: place of the camera in the hall, for AudioEngine.setListener */
   readonly eye?: readonly [number, number, number];
+  /** optional, walk in the town: the player is suddenly somewhere else */
+  jump?(): void;
+  /** optional, walk in the town: other shirt for a player who is there */
+  dress?(pid: string, kit: Kit): void;
+  /** optional, walk in the town: turns the camera (pixels of the mouse) and moves it closer or away (`step`) */
+  orbit?(dx: number, dy: number, step?: number): void;
   /** half body portrait of a player with a shirt, as an image URL (cached) */
   portrait(p: PlayerData, kit: Kit, num: number, keeper: boolean): Promise<string>;
   resize(): void;
@@ -151,6 +157,8 @@ export interface InputManager {
   label(device: DeviceId, action: 'pass' | 'shoot' | 'feint' | 'sprint' | 'special' | 'jump' | 'tactic' | 'timeout' | 'move' | 'pause' | 'aim' | 'ok' | 'back'): string;
   /** optional: device that drives the local player `index` at this moment (a person alone may change device during the match; onDevices calls back) */
   current?(index: number): DeviceId;
+  /** optional: false = the buttons of the mouse do nothing in the game (they turn the camera in the town) */
+  mouseButtons?(on: boolean): void;
   /** optional: what the last poll() gave for the local player `index`, read only (hints of the HUD) */
   last?(index: number): Readonly<PlayerInput>;
 }
@@ -279,6 +287,21 @@ export interface PlayRequest {
   onReady?(): void;
 }
 
+/** why the walk in the town stops; `team`: opponent, `star`: the player who was challenged */
+export type TownExit =
+  | { do: 'home' } | { do: 'lockers' } | { do: 'screen'; name: 'online' | 'competitions' | 'match' }
+  | { do: 'match' | 'seven'; team?: string; star?: string } | { do: 'train'; kind: 'shoot' | 'keeper' };
+export interface TownRequest {
+  config: MatchConfig;
+  device: DeviceId;
+  /** day of the golden balls, and those already taken */
+  day: number;
+  taken: readonly number[];
+  db: Database;
+  onProgress?(ratio: number, label: string): void;
+  onReady?(): void;
+}
+
 export interface AppServices {
   db: Database;
   audio: AudioEngine;
@@ -289,4 +312,6 @@ export interface AppServices {
   portrait(pid: string, kit?: Kit): Promise<string>;
   /** loads and plays a match above the menus; null when it was left before the end */
   play(req: PlayRequest): Promise<MatchResult | null>;
+  /** walk in the town above the menus; null when it could not start */
+  town(req: TownRequest): Promise<TownExit | null>;
 }

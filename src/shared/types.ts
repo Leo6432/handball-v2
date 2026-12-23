@@ -137,6 +137,8 @@ export interface SquadPlayer {
   pid: string;
   num: number;
   data: PlayerData;
+  /** other shirt than his team (walk in the town) */
+  kit?: Kit;
 }
 
 /** A team as it enters the match. */
@@ -159,7 +161,8 @@ export type MatchMode =
   | 'match'
   | 'shootout'       // seven metre throws only
   | 'trainingShoot'  // shooting practice against a goalkeeper
-  | 'trainingKeeper';
+  | 'trainingKeeper'
+  | 'town';          // walk in the town, see src/town
 
 /** One human input source. Several humans may share a side (co-op). */
 export interface Controller {

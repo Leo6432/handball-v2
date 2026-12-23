@@ -22,10 +22,11 @@ import { PracticeScreen } from './screens/practice';
 import { SettingsScreen } from './screens/settings';
 import { SquadsScreen } from './screens/squads';
 import { TeamScreen } from './screens/team';
+import { TownScreen } from './screens/town';
 
 const SCREENS: Partial<Record<ScreenName, ComponentType>> = {
   home: Home, match: () => <MatchScreen />, lineup: LineupScreen, people: PeopleScreen, online: OnlineScreen, practice: PracticeScreen,
-  squads: SquadsScreen, team: TeamScreen, player: PlayerScreen, competitions: CompetitionsScreen, settings: SettingsScreen,
+  squads: SquadsScreen, team: TeamScreen, player: PlayerScreen, competitions: CompetitionsScreen, settings: SettingsScreen, town: TownScreen,
 };
 
 function App({ menus }: { menus: Menus }) {

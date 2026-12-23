@@ -14,6 +14,7 @@ import { Phase } from '../shared/types';
 import type { FrameState, Kit, MatchConfig, MatchEvent, PlayerData, PlayerInput } from '../shared/types';
 import type { AnimatorFactory, Arena, ArenaConfig, CharacterFactory, PostFx } from './types';
 import { BallView } from './view/ball';
+import { TownCamera } from './town/camera';
 import { GameCamera } from './view/cameras';
 import { CannonView } from './view/cannon';
 import type { LocalPlayer } from './view/cameras';
@@ -61,11 +62,15 @@ function hallOf(cfg: MatchConfig): ArenaConfig {
   return { home, away, homeKit: cfg.teams[0].kit, awayKit: cfg.teams[1].kit, league, capacity: home.arena?.capacity ?? 4500, attendance: clamp(attendance, 0.05, 1), seed: cfg.seed };
 }
 
+const NEAR = 0.12, FAR = 160;
+
 class View implements GameView {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(26, 16 / 9, 0.12, 160);
+  private readonly camera = new THREE.PerspectiveCamera(26, 16 / 9, NEAR, FAR);
   private readonly gameCamera = new GameCamera();
+  /** set during a walk in the town: its own camera, without direction nor replays */
+  private walk: TownCamera | null = null;
   private readonly director: Director;
   private readonly recorder = new Recorder(12);
   private readonly markers = new Markers();
@@ -143,12 +148,15 @@ class View implements GameView {
   async load(cfg: MatchConfig, onProgress: (ratio: number, label: string) => void = () => {}): Promise<void> {
     this.release();
     this.config = cfg;
-    onProgress(0.01, 'Ouverture de la salle');
+    onProgress(0.01, cfg.mode === 'town' ? 'Ouverture de la ville' : 'Ouverture de la salle');
     await this.ready((r) => onProgress(0.01 + r * 0.24, 'Arrivée des joueurs'));
-    const makeArena = await use<(r: THREE.WebGLRenderer) => Arena>('./arena/index.ts', 'createArena', standInArena);
+    const town = cfg.mode === 'town' ? await import('./town') : null;
+    const makeArena = town ? town.createTown : await use<(r: THREE.WebGLRenderer) => Arena>('./arena/index.ts', 'createArena', standInArena);
     const arena = makeArena(this.renderer);
+    if (town) { this.walk = new TownCamera(); this.scene.fog = town.haze(); }
+    this.camera.near = town ? 0.25 : NEAR; this.camera.far = town ? 460 : FAR;
     arena.setQuality(this.quality);
-    await arena.load(hallOf(cfg), (r) => onProgress(0.25 + r * 0.3, 'Ouverture de la salle'));
+    await arena.load(hallOf(cfg), (r) => onProgress(0.25 + r * 0.3, town ? 'Construction de la ville' : 'Ouverture de la salle'));
     this.arena = arena;
     this.scene.add(arena.group);
     this.scene.environment = arena.environment;
@@ -167,9 +175,9 @@ class View implements GameView {
     this.gameCamera.noteSticks(null); this.markers.sticks = null;
     this.governor.reset(this.quality);
     this.resize();
-    onProgress(0.9, 'Allumage des projecteurs');
+    onProgress(0.9, town ? 'Lever de rideau' : 'Allumage des projecteurs');
     await this.warmUp(cfg);
-    this.director.begin(cfg);
+    if (!town) this.director.begin(cfg);
     this.applySession();
     this.gameCamera.reset();
     onProgress(1, 'Coup d’envoi');
@@ -188,7 +196,8 @@ class View implements GameView {
     if (!people || !ball || !arena || !post) return;
     people.jump();
     people.update(f, [], 1 / 60, false);
-    copyPose(this.gameCamera.update(f, 1 / 60, camera.aspect), this.pose);
+    copyPose(this.walk ? this.walk.update(f, 1 / 60, camera.aspect) : this.gameCamera.update(f, 1 / 60, camera.aspect), this.pose);
+    this.walk?.reset();
     this.applyPose();
     ball.reset(); ball.update(f, people, 1 / 60, SHUTTER, camera.position);
     people.show(camera, 720, true);
@@ -209,7 +218,7 @@ class View implements GameView {
     this.ball?.dispose(); this.ball = null;
     this.cannon?.dispose(); this.cannon = null;
     if (this.arena) { this.scene.remove(this.arena.group); this.arena.dispose(); this.arena = null; }
-    this.scene.environment = null; this.scene.environmentIntensity = 1;
+    this.scene.environment = null; this.scene.environmentIntensity = 1; this.scene.fog = null; this.walk = null;
     this.lamps = [];
     this.config = null;
     this.recorder.clear();
@@ -221,6 +230,7 @@ class View implements GameView {
     const { people, ball, arena, post, director, camera } = this;
     if (this.lost || !people || !ball || !arena || !post) return;
     this.measure();
+    if (this.walk) { this.stroll(this.walk, frame, dt); return; }
     director.aspect = camera.aspect;
     const shown = director.update(frame, events, dt);
     if (shown.jump) this.prime(people, ball, shown.replay);
@@ -253,6 +263,32 @@ class View implements GameView {
     this.overlay.draw(this.renderer);
     this.gpu.end();
   }
+
+  /** one image of the walk in the town */
+  private stroll(walk: TownCamera, frame: FrameState, dt: number): void {
+    const { people, ball, arena, post, camera } = this;
+    if (!people || !ball || !arena || !post) return;
+    people.update(frame, [], dt, false);
+    copyPose(walk.update(frame, dt, camera.aspect), this.pose);
+    this.applyPose();
+    ball.update(frame, people, dt, SHUTTER, camera.position);
+    people.show(camera, this.height * this.ratio, false);
+    const p = ball.position, v = ball.velocity;
+    arena.touchNet(p.x, p.y, p.z, v.x, v.y, v.z);
+    arena.update(frame, [], dt, camera);
+    post.setFocus(null, 1);
+    this.renderer.info.reset();
+    this.gpu.begin();
+    arena.prepare(this.renderer, this.scene, camera);
+    post.render(this.scene, camera, dt);
+    this.gpu.end();
+  }
+
+  jump(): void { this.walk?.reset(); this.people?.jump(); this.ball?.reset(); }
+  dress(pid: string, kit: Kit): void { this.people?.dress(pid, kit); }
+
+  /** the mouse turns the camera of the walk; `step`: wheel */
+  orbit(dx: number, dy: number, step = 0): void { this.walk?.orbit(dx / this.height, dy / this.height); if (step) this.walk?.zoom(step); }
 
   /** the picture jumps to another instant: the bodies take the pose they would have if they had lived the moment before */
   private prime(people: People, ball: BallView, replay: boolean): void {
@@ -338,11 +374,11 @@ class View implements GameView {
 
   /* ---------------- questions of the other modules ---------------- */
 
-  get screenUp(): readonly [number, number] { return this.gameCamera.axes.up; }
-  get screenRight(): readonly [number, number] { return this.gameCamera.axes.right; }
+  get screenUp(): readonly [number, number] { return this.walk?.up ?? this.gameCamera.axes.up; }
+  get screenRight(): readonly [number, number] { return this.walk?.right ?? this.gameCamera.axes.right; }
   get eye(): readonly [number, number, number] { return this.place; }
   /** also true while the graphics card is being filled again: nobody can play without a picture */
-  get cinematic(): boolean { return this.director.cinematic || this.lost; }
+  get cinematic(): boolean { return (!this.walk && this.director.cinematic) || this.lost; }
   skipCinematic(): void { this.director.skip(); }
 
   private readonly toScreen = (x: number, y: number, z: number): { x: number; y: number; visible: boolean; behind: boolean } => {

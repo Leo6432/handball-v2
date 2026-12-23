@@ -238,6 +238,9 @@ class Manager implements InputManager {
     return this.given;
   }
 
+  private clicks = true;
+  mouseButtons(on: boolean): void { this.clicks = on; }
+
   last(i: number): Readonly<PlayerInput> { return this.given[i] ?? NO_INPUT; }
 
   private readDevice(device: DeviceId, now: number): Reading {
@@ -361,6 +364,7 @@ class Manager implements InputManager {
     if (!this.inMatch || this.touchPlays() || !this.onPicture(e)) return;
     this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.movedAt = this.win.performance.now();
     if (!isKeyboard(this.current(0)) || this.assigned.length !== 1) return;
+    if (!this.clicks) return;
     if (e.button === 0) this.keyboard.mouseButton('shoot', true);
     else if (e.button === 2) this.keyboard.mouseButton('pass', true);
     else return;

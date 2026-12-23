@@ -11,7 +11,7 @@ import { go, route, type ScreenName } from '../router';
 import { useServices } from '../context';
 import { euros, wallet } from '../lib/wallet';
 
-type Place = 'lw' | 'lb' | 'cb' | 'rb' | 'rw' | 'pv' | 'benchL' | 'benchR';
+type Place = 'gk' | 'lw' | 'lb' | 'cb' | 'rb' | 'rw' | 'pv' | 'benchL' | 'benchR';
 interface Choice { at: Place; label: string; text: string; screen: ScreenName; params?: Record<string, string>; }
 
 const CHOICES: readonly Choice[] = [
@@ -21,25 +21,27 @@ const CHOICES: readonly Choice[] = [
   { at: 'lw', label: 'Compétitions', text: 'Championnats, coupe, Mondial', screen: 'competitions' },
   { at: 'rw', label: 'Entraînement', text: 'Au tir ou dans le but', screen: 'practice', params: { kind: 'training' } },
   { at: 'pv', label: 'Séance de 7 m', text: 'Cinq tirs chacun', screen: 'practice', params: { kind: 'seven' } },
+  { at: 'gk', label: 'La Ville', text: 'Monde ouvert : se promener, gagner de l’argent', screen: 'town' },
   { at: 'benchL', label: 'Effectifs', text: 'Joueurs et notes', screen: 'squads' },
   { at: 'benchR', label: 'Réglages', text: 'Image, son, commandes', screen: 'settings' },
 ];
 
 /** who receives the ball when the stick moves: the circulation of an attack, wing to wing through the backs */
 const PASSES: Record<Place, Partial<Record<'up' | 'down' | 'left' | 'right', Place>>> = {
-  lw: { right: 'pv', down: 'lb' },
+  gk: { down: 'pv', left: 'lw', right: 'rw' },
+  lw: { right: 'gk', down: 'lb' },
   lb: { up: 'lw', right: 'cb', down: 'benchL' },
   cb: { up: 'pv', left: 'lb', right: 'rb', down: 'benchL' },
   rb: { up: 'rw', left: 'cb', down: 'benchR' },
-  rw: { left: 'pv', down: 'rb' },
-  pv: { down: 'cb', left: 'lw', right: 'rw' },
+  rw: { left: 'gk', down: 'rb' },
+  pv: { up: 'gk', down: 'cb', left: 'lw', right: 'rw' },
   benchL: { up: 'lb', right: 'benchR' },
   benchR: { up: 'rb', left: 'benchL' },
 };
 
 /** six defenders along the goal area, by lateral place in metres; they slide towards the ball like a real block */
 const DEFENDERS = [-6.1, -4.1, -1.75, 1.75, 4.1, 6.1] as const;
-const BALL_SIDE: Record<Place, number> = { lw: -6.8, lb: -4.6, cb: 0, rb: 4.6, rw: 6.8, pv: 0, benchL: -4.6, benchR: 4.6 };
+const BALL_SIDE: Record<Place, number> = { lw: -6.8, lb: -4.6, cb: 0, rb: 4.6, rw: 6.8, pv: 0, gk: 0, benchL: -4.6, benchR: 4.6 };
 
 function defender(i: number, at: Place): [number, number] {
   const ball = BALL_SIDE[at];

@@ -15,7 +15,8 @@ const UI: Record<UiSound, string> = { move: 'uiMove', ok: 'uiOk', back: 'uiBack'
 const MATCH = ['court', 'goals', 'reactions', 'murmur', 'buzz', 'cheer', 'claps', 'protest', 'hall', 'chants', 'stingers'];
 
 interface Desk { ctx: AudioContext; bank: Bank; mixer: Mixer; player: Player; menu: MenuMusic; }
-interface Live { crowd: Crowd; court: CourtSounds; hall: HallMusic; air: BedLoop | null; }
+/** in the town only the ball is heard: no public, no hall */
+interface Live { crowd: Crowd | null; court: CourtSounds; hall: HallMusic | null; air: BedLoop | null; }
 
 export function createAudio(): AudioEngine {
   let desk: Desk | null = null, live: Live | null = null, cfg: MatchConfig | null = null, talk: Commentary | null = null;
@@ -48,6 +49,7 @@ export function createAudio(): AudioEngine {
     if (!desk || !cfg || live) return;
     const { ctx, bank, mixer, player } = desk;
     void bank.load(...MATCH);
+    if (cfg.mode === 'town') { live = { crowd: null, court: new CourtSounds(ctx, mixer, player, rng), hall: null, air: null }; return; }
     live = { crowd: new Crowd(ctx, bank, mixer, player, rng, cfg), court: new CourtSounds(ctx, mixer, player, rng), hall: new HallMusic(ctx, bank, mixer, player, rng, cfg), air: null };
   }
 
@@ -67,9 +69,9 @@ export function createAudio(): AudioEngine {
     startMatch(config) {
       this.stopMatch();
       cfg = config; given = false; paused = false;
-      talk = new Commentary(config, (on) => desk?.mixer.duck(on));
-      talk.mode = mode; talk.volume = volumes.voice * volumes.master * 1.4;
-      desk?.menu.set(false);
+      talk = config.mode === 'town' ? null : new Commentary(config, (on) => desk?.mixer.duck(on));
+      if (talk) { talk.mode = mode; talk.volume = volumes.voice * volumes.master * 1.4; }
+      desk?.menu.set(config.mode === 'town');
       desk?.mixer.setPaused(false);
       enter();
     },
@@ -79,10 +81,10 @@ export function createAudio(): AudioEngine {
       safe(() => {
         if (!live || !desk) return;
         if (!given) guessEar(camera, frame, live.court.ear);
-        live.crowd.update(frame, dt);
+        live.crowd?.update(frame, dt);
         live.court.follow(frame);
-        live.hall.update(frame);
-        const l = !live.air && desk.bank.loop('hall');
+        live.hall?.update(frame);
+        const l = live.crowd && !live.air && desk.bank.loop('hall');
         if (l) { live.air = new BedLoop(desk.ctx, l.buffer, l.start, l.end, l.loud, BED.hall, desk.mixer.beds, random); live.air.set(0, 0.6); }
       });
     },
@@ -90,11 +92,11 @@ export function createAudio(): AudioEngine {
       if (!events.length) return;
       safe(() => talk?.onEvents(events, frame));
       if (!live) return;
-      safe(() => { live?.court.onEvents(events, frame); live?.hall.onEvents(events, frame); for (const e of events) live?.crowd.onEvent(e, frame); });
+      safe(() => { live?.court.onEvents(events, frame); live?.hall?.onEvents(events, frame); for (const e of events) live?.crowd?.onEvent(e, frame); });
     },
     stopMatch() {
       talk?.stop(); talk = null; cfg = null;
-      safe(() => { live?.crowd.stop(); live?.hall.stop(); live?.air?.stop(); });
+      safe(() => { live?.crowd?.stop(); live?.hall?.stop(); live?.air?.stop(); });
       live = null;
       desk?.mixer.setPaused(false);
     },

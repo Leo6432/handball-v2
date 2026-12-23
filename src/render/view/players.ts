@@ -102,7 +102,7 @@ export class People {
       for (const s of setup.squad) {
         const keeper = s.data.pos === 'GK';
         const spec: CharacterSpec = {
-          data: s.data, id: faceId(s.data), look: s.data.look ?? null, kit: keeper ? setup.gkKit : setup.kit, num: s.num,
+          data: s.data, id: faceId(s.data), look: s.data.look ?? null, kit: s.kit ?? (keeper ? setup.gkKit : setup.kit), num: s.num,
           role: keeper ? 'keeper' : 'player', captain: setup.captain === s.pid,
         };
         const chair = starters.has(s.pid) ? -1 : seat++;
@@ -111,10 +111,11 @@ export class People {
           p.seat = chair;
         });
       }
+      if (cfg.mode === 'town') return;
       const coach: CharacterSpec = { data: generic('', 181 + (hash(setup.team.id) % 9)), id: `coach ${setup.team.id} ${setup.team.coach ?? ''}`, look: null, kit: setup.kit, num: 0, role: 'coach' };
       jobs.push(() => { this.coaches[side] = this.add(`coach-${side}`, 'coach', side, 'R', coach); });
     });
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 2 && cfg.mode !== 'town'; i++) {
       const kit = cfg.teams[0].kit;
       jobs.push(() => { this.referees[i] = this.add(`referee-${i}`, 'referee', -1, 'R', { data: generic('', 180 + i * 4), id: `referee ${i} ${cfg.seed % 7}`, look: null, kit, num: 0, role: 'referee' }); });
     }
@@ -142,6 +143,8 @@ export class People {
   }
 
   setQuality(q: Quality): void { this.quality = q; }
+
+  dress(id: string, kit: CharacterSpec['kit']): void { const c = this.byId.get(id)?.character; c?.setSpec({ ...c.spec, kit }); }
 
   /* ---------------- poses of one image ---------------- */
 

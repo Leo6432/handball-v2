@@ -12,6 +12,8 @@ import { createAudio } from '../audio/engine';
 import { createNet } from '../net/index';
 import { runMatch } from './loop';
 import { LocalSession } from './session';
+import { TownSession } from '../town/session';
+import { runTown } from '../town/run';
 
 const root = document.getElementById('app')!;
 const stageRoot = document.getElementById('stage')!;
@@ -73,6 +75,12 @@ async function boot() {
       } finally {
         current = null;
       }
+    },
+    async town(req) {
+      req.onProgress?.(0.02, 'Ouverture de la ville');
+      const [{ view, createHud }, { createTownHud }] = await Promise.all([loadHeavy(), import('../ui/town/hud')]);
+      for (const t of req.config.teams) for (const s of t.squad) s.data = withSavedLook(s.pid, s.data);
+      return runTown({ root: stageRoot, hudHost, view, audio, input, createHud, settings }, req, new TownSession(req.config, req.day, req.taken), createTownHud);
     },
   };
 

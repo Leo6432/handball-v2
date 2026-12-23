@@ -275,6 +275,10 @@
 .m-spot--lw { --x: -8.65; --y: 0.95; }
 .m-spot--rw { --x: 8.65; --y: 0.95; }
 .m-spot--pv { --x: 0; --y: 7; margin-top: 1.375rem; --size: max(1.125rem, var(--m) * 0.42); }
+/* the town: inside the goal area, under the name of the game */
+.m-spot--gk { --x: 0; --y: 4.45; --size: max(1.25rem, var(--m) * 0.56); color: var(--ink); }
+.m-spot--gk .m-ring { border-color: var(--ink); background: var(--area); }
+.m-spot--gk .m-spot-text { color: var(--ink); }
 .m-spot--benchL { --x: -8.65; --y: 10.75; --size: max(1.125rem, var(--m) * 0.36); }
 .m-spot--benchR { --x: 8.65; --y: 10.75; --size: max(1.125rem, var(--m) * 0.36); }
 /* the ball shows the focus: the outline of the kit would double it */
@@ -417,6 +421,9 @@
   .m-spot--cb { top: var(--last); --size: clamp(2.5rem, var(--row) * 0.36, 3.375rem); }
   .m-spot--lb { --x: -2.75; top: calc(var(--first) + var(--row)); }
   .m-spot--rb { --x: 2.75; top: calc(var(--first) + var(--row)); }
+  .m-spot--gk { top: calc(var(--first) - var(--m) * 0.4); color: var(--line); }
+  .m-spot--gk .m-ring { border-color: var(--resin); background: var(--floor); }
+  .m-spot--gk .m-spot-text { color: var(--floor-soft); }
   .m-spot--lw { --x: -2.75; top: var(--first); }
   .m-spot--rw { --x: 2.75; top: var(--first); }
   .m-spot--pv { --size: 1.625rem; }
@@ -2165,3 +2172,10 @@
 
 /* money of the game */
 .m-money { position: absolute; top: 1.5rem; right: 1.75rem; margin: 0; padding: 0.25rem 0.75rem; color: var(--resin); background: rgb(10 19 21 / 0.62); font-size: 1.5rem; }
+
+/* ---- the town: entrance and loading ---- */
+.m-town-text { max-width: 46rem; margin-bottom: 1.25rem; }
+.m-town .t-head { margin: 1.25rem 0 0.75rem; }
+.m-town-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem; }
+.m-town-money { margin: 0; padding: 0.25rem 0.75rem; font-size: 1.25rem; font-weight: 800; color: var(--resin); background: rgb(10 19 21 / 0.45); }
+.m-load-town { display: grid; place-content: center; justify-items: center; gap: 0.5rem; text-align: center; padding: 1rem; }

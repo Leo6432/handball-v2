@@ -52,6 +52,12 @@ export function LoadingScreen({ state }: { state: LoadingState }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  if (config.mode === 'town') return (
+    <FocusScope class="m-load m-load--town on-floor" role="region" aria-label="Chargement de la ville" data-sound="none">
+      <div class="m-load-town"><h2 class="t-huge">La Ville</h2><p class="t-lead">Le quartier français, le port danois, le quartier allemand.</p></div>
+      <div class="m-load-foot"><div class="m-load-arc"><ArcProgress value={shown} label={state.label} /><p class="t-num t-tab">{Math.round(shown * 100)}<small>{'\u00a0%'}</small></p></div><div class="m-load-text"><p class="t-label t-soft">{state.label}</p><p class="t-lead m-load-tip">Ramassez les ballons dorés, défiez les joueurs que vous croisez, entrez dans les bâtiments.</p></div></div>
+    </FocusScope>
+  );
   const info = [config.info?.competition, config.info?.round].filter(Boolean).join(', ');
   return (
     <FocusScope class="m-load on-floor" role="region" aria-label="Chargement du match" data-sound="none">

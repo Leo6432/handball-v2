@@ -5,7 +5,7 @@
 import { computed, signal } from '@preact/signals';
 import { navigate } from './focus';
 
-export type ScreenName = 'home' | 'people' | 'match' | 'lineup' | 'online' | 'practice' | 'competitions' | 'squads' | 'team' | 'player' | 'settings';
+export type ScreenName = 'home' | 'people' | 'match' | 'lineup' | 'online' | 'practice' | 'competitions' | 'squads' | 'team' | 'player' | 'settings' | 'town';
 export type Params = Readonly<Record<string, string>>;
 export interface Route { id: number; name: ScreenName; params: Params; /** control focused when the screen was left */ focus?: string; /** scroll of each zone when the screen was left */ scroll?: number[]; }
 
