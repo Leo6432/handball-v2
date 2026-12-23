@@ -417,8 +417,6 @@ export interface FrameState {
   /** hidden toy cannon: players who carry one, heat 1 = has just thrown .. 0 = at rest, foe = slot of the opponent it is aimed at, -1 = nobody; and its foam balls */
   cannons: { slot: number; heat: number; foe: number }[];
   shells: { id: number; x: number; y: number; z: number }[];
-  /** hidden cartoon bomb and its cloud: place, seconds since it was dropped (BOMB); null = none */
-  bomb: { x: number; z: number; t: number } | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -457,8 +455,6 @@ export type EventType =
   | 'passiveOff'
   | 'step'           // foot plant worth a sound (stop, jump, landing), value = strength
   | 'cannon'         // hidden toy cannon: throw, x y z = mouth
-  | 'bomb'           // hidden cartoon bomb: dropped, x z = where it falls
-  | 'blast'          // it explodes
   | 'bribe'          // hidden: the referee was paid, side pid = by whom, value = his place in the controllers
   | 'buzzer'         // end of a period
   | 'end';           // end of the match
@@ -480,8 +476,6 @@ export interface GoalInfo extends ShotInfo {
   count: number;
   assist?: string;
   score: [number, number];
-  /** the point of the hidden bomb, not a shot */
-  bomb?: boolean;
 }
 
 export interface MatchEvent {
@@ -581,8 +575,6 @@ export interface IMatch {
   substitute(side: Side, outPid: string, inPid: string): void;
   /** hidden toy cannon of the controller `index`: takes it out if needed and throws; false when he cannot have it now */
   fireCannon?(index: number): boolean;
-  /** hidden: a cartoon bomb falls for the controller `index` and gives him a point; false when it is not the moment */
-  dropBomb?(index: number): boolean;
   /** hidden: the referee whistles for the controller `index`; false when it is not the moment */
   payReferee?(index: number): boolean;
   /** gives a side (or a controller) back to the AI, or to a human (online: a player leaves or joins) */

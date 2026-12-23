@@ -462,18 +462,13 @@ export class ClientSession implements Session {
   setTactics(side: Side, tactics: Partial<Tactics>): void { if (side === this.side) this.order({ o: 'tactics', t: tactics as Record<string, unknown> }); }
   requestTimeout(side: Side): void { if (side === this.side) this.order({ o: 'timeout' }); }
   substitute(side: Side, outPid: string, inPid: string): void { if (side === this.side) this.order({ o: 'sub', out: outPid, in: inPid }); }
-  /** the host decides everything: the cannon and the bomb appear in his pictures */
+  /** the host decides everything: the cannon appears in his pictures */
   fireCannon(): boolean {
     if (this.closed || this.result || this.o.you < 0) return false;
     const now = this.o.env.now();
     if (now - this.firedAt < 70) return true;
     this.firedAt = now;
     this.order({ o: 'fire' });
-    return true;
-  }
-  dropBomb(): boolean {
-    if (this.closed || this.result || this.o.you < 0) return false;
-    this.order({ o: 'bomb' });
     return true;
   }
   payReferee(): boolean {

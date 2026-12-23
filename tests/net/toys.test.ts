@@ -26,27 +26,22 @@ async function duel(seed: number) {
 }
 const carriers = (d: Device) => d.session!.frame.cannons.map((c) => d.session!.frame.controlled.indexOf(c.slot)).sort();
 
-describe('hidden cannon and bomb online', () => {
+describe('hidden cannon and paid referee online', () => {
   it('travel in the pictures', () => {
     const f = createFrame(), out = createFrame(), codec = new MatchCodec(sampleConfig());
     f.cannons = [{ slot: 3, heat: 1, foe: 9 }, { slot: 12, heat: 0, foe: -1 }];
     f.shells = Array.from({ length: 24 }, (_, i) => ({ id: 70 + i, x: -25 + i * 2, y: 1.5, z: 13 - i }));
-    for (const bomb of [{ x: -12.3, z: 3.2, t: 4.51 }, null]) {
-      const w = new BitWriter(900);
-      f.bomb = bomb;
-      codec.writeFrame(w, f);
-      codec.readFrame(new BitReader(w.done()), out);
-      expect(out.cannons).toEqual(f.cannons);
-      expect(out.shells.map((s) => s.id)).toEqual(f.shells.map((s) => s.id));
-      out.shells.forEach((s, i) => { for (const k of ['x', 'y', 'z'] as const) expect(s[k]).toBeCloseTo(f.shells[i][k], 2); });
-      if (!bomb) expect(out.bomb).toBeNull();
-      else for (const k of ['x', 'z', 't'] as const) expect(out.bomb![k]).toBeCloseTo(bomb[k], 1);
-    }
+    const w = new BitWriter(900);
+    codec.writeFrame(w, f);
+    codec.readFrame(new BitReader(w.done()), out);
+    expect(out.cannons).toEqual(f.cannons);
+    expect(out.shells.map((s) => s.id)).toEqual(f.shells.map((s) => s.id));
+    out.shells.forEach((s, i) => { for (const k of ['x', 'y', 'z'] as const) expect(s[k]).toBeCloseTo(f.shells[i][k], 2); });
   });
 
   it('are orders like the others', () => {
     const order = (o: unknown) => readGuestMessage(writeMessage({ k: 'order', match: 1, order: o } as never));
-    for (const o of ['fire', 'bomb', 'bribe']) expect(order({ o, x: 4 })).toEqual({ k: 'order', match: 1, order: { o } });
+    for (const o of ['fire', 'bribe']) expect(order({ o, x: 4 })).toEqual({ k: 'order', match: 1, order: { o } });
     expect(order({ o: 'cannon', on: true })).toBeNull();
   });
 
@@ -73,21 +68,6 @@ describe('hidden cannon and bomb online', () => {
       expect(guest.events.slice(from).filter((e) => e.type === 'bribe').map((e) => [e.side, e.value])).toEqual([[id, id]]);
       expect(guest.events.slice(from).find((e) => e.type === 'sevenMetre')).toMatchObject({ side: id });
       await world.run(20000);
-    }
-  }, 30000);
-
-  it('the bomb gives its point to the one who asked, on both screens', async () => {
-    const { world, host, guest } = await duel(4);
-    for (const [d, side] of [[guest, 1], [host, 0]] as const) {
-      const from = guest.events.length;
-      expect(d.session!.dropBomb!(0)).toBe(true);
-      await world.run(1000);
-      expect(guest.session!.frame.bomb).not.toBeNull();
-      await world.run(12000);
-      const mine = guest.events.slice(from).filter((e) => e.type === 'goal' && (e.data as { bomb?: boolean }).bomb);
-      expect(mine.map((e) => e.side)).toEqual([side]);
-      expect(guest.session!.frame.bomb).toBeNull();
-      expect(guest.session!.frame.teams.map((t) => t.score)).toEqual(host.session!.frame.teams.map((t) => t.score));
     }
   }, 30000);
 });

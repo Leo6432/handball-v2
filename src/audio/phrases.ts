@@ -14,7 +14,6 @@ export const PHRASES: Record<string, string[]> = {
   goalSeven: ['{j} transforme le jet de sept mètres.', 'Sang-froid parfait {de j} à sept mètres. {score}.'],
   goalLong: ['De tout là-bas ! {j} marque dans le but vide !', '{j} de très loin, incroyable !'],
   bribe: ['Jet de sept mètres pour {t} ? On se demande ce que l\'arbitre a vu !', 'L\'arbitre siffle pour {t}. Étrange décision !'],
-  bomb: ['Une bombe sur le parquet ! Tout le monde est par terre ! {score}.', 'Mais que fait l\'arbitre ? Une bombe, et un point {de t} ! {score}.'],
   goalAny: ['But {de j} ! {score}.', '{j} ! {score}.', 'pass :: {p} pour {j}, et ça fait but !', 'n>=5 :: Encore {j} ! {#n but} dans ce match.', 'draw :: {j} égalise ! {score}.', 'lead :: {j} donne l\'avantage {à t} ! {score}.', 'gap>=6 :: {t} [s\'envole|s\'envolent] : {score}.'],
   save: ['<Arrêt|Parade> {de g} !', '{g} <s\'interpose|repousse> ! <Énorme|Quel réflexe> !', 'n>=8 :: Déjà {#n arrêt} pour {g} !', '{j} bute sur {g}.'],
   saveSeven: ['{g} arrête le jet de sept mètres ! <Énorme|Immense> !'],

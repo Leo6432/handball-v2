@@ -343,7 +343,6 @@ export class Director {
   private watch(e: MatchEvent, frame: FrameState): void {
     if (e.type === 'twoMin' && e.pid) this.punished = e.pid;
     if ((e.type !== 'goal' && e.type !== 'save') || e.side === undefined || !e.pid) return;
-    if ((e.data as GoalInfo | undefined)?.bomb) return; // the cloud is the picture
     const period = frame.clock.period, humans = this.config?.controllers ?? [];
     const o: Situation = {
       left: (period <= 2 ? RULES.half : RULES.extraHalf) - frame.clock.seconds, margin: Math.abs(frame.teams[0].score - frame.teams[1].score),

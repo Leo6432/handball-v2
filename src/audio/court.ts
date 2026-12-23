@@ -1,6 +1,5 @@
 /** Sounds of the game itself: ball, bodies, shoes, whistles. Placed in the stereo picture and in depth according to the camera. */
 import { Act } from '../shared/actions';
-import { BOMB } from '../shared/constants';
 import { clamp, clamp01, lerp } from '../shared/math';
 import type { CameraMode } from '../shared/contracts';
 import type { Rng } from '../shared/rng';
@@ -58,44 +57,6 @@ export class CourtSounds {
     });
   }
 
-  /** a falling bomb of the cartoons: a whistle that goes down */
-  private whine(seconds: number): void {
-    const { ctx } = this, now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(1750, now);
-    o.frequency.exponentialRampToValueAtTime(320, now + seconds);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.16, now + 0.25);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
-    o.connect(g).connect(this.mixer.court);
-    o.start(now); o.stop(now + seconds + 0.05);
-  }
-
-  /** explosion: a low note that falls, and a rumble that closes slowly */
-  private boom(): void {
-    const { ctx } = this, now = ctx.currentTime, long = 3.2, low = ctx.createOscillator(), lowGain = ctx.createGain();
-    low.frequency.setValueAtTime(110, now);
-    low.frequency.exponentialRampToValueAtTime(26, now + 1.1);
-    lowGain.gain.setValueAtTime(0.9, now);
-    lowGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
-    low.connect(lowGain).connect(this.mixer.court);
-    low.start(now); low.stop(now + 1.7);
-    const n = Math.round(ctx.sampleRate * long), buffer = ctx.createBuffer(1, n, ctx.sampleRate), data = buffer.getChannelData(0);
-    let v = 0;
-    for (let i = 0; i < n; i++) { v = v * 0.94 + (this.rng.next() * 2 - 1) * 0.34; data[i] = clamp(v * 1.6, -1, 1); }
-    const noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
-    noise.buffer = buffer;
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(3800, now);
-    filter.frequency.exponentialRampToValueAtTime(140, now + 2.2);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.95, now + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + long);
-    noise.connect(filter).connect(g).connect(this.mixer.court);
-    noise.connect(filter).connect(g).connect(this.mixer.send);
-    noise.start(now);
-  }
-
   onEvents(events: readonly MatchEvent[], f: FrameState): void {
     const has = (type: string) => events.some((e) => e.type === type);
     for (const e of events) {
@@ -115,8 +76,6 @@ export class CourtSounds {
         case 'steal': this.play('block', x, z, { gain: -5, rate: 1.15 }); break;
         case 'shot': this.play('shot', x, z, { gain: clamp((v - 95) * 0.09, -5, 3), rate: lerp(0.92, 1.06, clamp01((v - 60) / 60)) }); break;
         case 'cannon': this.play('contact', x, z, { gain: 3, rate: 0.62, spread: 0.08, wet: 0.6 }); this.play('shot', x, z, { gain: 1, rate: 0.7, spread: 0.08 }); break;
-        case 'bomb': this.whine(BOMB.fall); break;
-        case 'blast': this.boom(); this.play('contact', x, z, { gain: 5, rate: 0.5, wet: 0.9 }); break;
         case 'net': this.play('net', x, z, { gain: clamp(20 * Math.log10(Math.max(0.5, v) / 24), -14, 3), rate: lerp(0.9, 1.06, clamp01(v / 30)) }); break;
         case 'frame': this.play(e.data === 'bar' ? 'bar' : 'post', x, z, { gain: clamp(20 * Math.log10(Math.max(2, v) / 24), -13, 2), spread: 0.02, wet: 0.9, family: 'post' }); break;
         case 'save': {

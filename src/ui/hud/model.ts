@@ -1,7 +1,6 @@
 /** Heart of the HUD: receives the images of the match, knows which panel is open and who owns the keys (the game or the panels). */
 import { batch, signal } from '@preact/signals';
 import type { Signal } from '@preact/signals';
-import { BOMB } from '../../shared/constants';
 import type { DeviceId, HudContext, Settings } from '../../shared/contracts';
 import { earn, euros, finalReward, refereePrice, rewardOf, wallet } from '../lib/wallet';
 import { Btn, Phase } from '../../shared/types';
@@ -72,16 +71,16 @@ export class HudModel {
     const blur = () => this.interrupt('');
     document.addEventListener('visibilitychange', away);
     window.addEventListener('blur', blur);
-    // C fires the toy cannon as fast as it is pressed, or in a burst while it is held; V drops the bomb; B pays the referee. The release counts when something else kept the press
+    // C fires the toy cannon as fast as it is pressed, or in a burst while it is held; B pays the referee. The release counts when something else kept the press
     const heard = new Set<string>();
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const which = e.code === 'KeyC' || e.key?.toLowerCase() === 'c' ? 'c' : e.code === 'KeyV' || e.key?.toLowerCase() === 'v' ? 'v' : e.code === 'KeyB' || e.key?.toLowerCase() === 'b' ? 'b' : '';
+      const which = e.code === 'KeyC' || e.key?.toLowerCase() === 'c' ? 'c' : e.code === 'KeyB' || e.key?.toLowerCase() === 'b' ? 'b' : '';
       if (!which) return;
       const known = heard.has(which), down = e.type === 'keydown';
       if (down) heard.add(which); else heard.delete(which);
       if (this.panel.value !== null) return;
-      if (which === 'c') { if (down || !known) this.fireCannon(); } else if (!known && which === 'v') this.dropBomb(); else if (!known) this.payReferee();
+      if (which === 'c') { if (down || !known) this.fireCannon(); } else if (!known) this.payReferee();
     };
     window.addEventListener('keydown', key, true);
     window.addEventListener('keyup', key, true);
@@ -248,7 +247,7 @@ export class HudModel {
     if (!count) { say('Il faut diriger un joueur'); return; }
     let on = false;
     for (let i = 0; i < count; i++) on = session.fireCannon(i) || on;
-    if (on && !this.state.cannon.value) say(this.touch.value ? 'Bouton Canon pour tirer' : 'C en rafale, V\u00a0: bombe');
+    if (on && !this.state.cannon.value) say(this.touch.value ? 'Bouton Canon pour tirer' : 'C en rafale');
     if (!on) say('Attendez la reprise du jeu');
     this.state.cannon.value = on;
     if (on) this.cannonSeen = performance.now();
@@ -293,16 +292,6 @@ export class HudModel {
     if (session.config.mode !== 'match' || phase === Phase.Shootout) { say('Seulement pendant un match'); return; }
     if (wallet.value < price) { say(`Il demande ${euros(price)}, vous avez ${euros(wallet.value)}`); return; }
     if (!session.payReferee(0)) say('Attendez la reprise du jeu');
-  }
-
-  /** hidden, the V key: a cartoon bomb falls on the court and gives a point to the person who asked for it */
-  dropBomb(): void {
-    const { session } = this.ctx, { frame } = session, say = (text: string) => this.reader.tell('bolt', 'Bombe', text);
-    if (!session.dropBomb) return;
-    if (!session.localControllers.length) { say('Il faut diriger un joueur'); return; }
-    if (session.config.mode !== 'match' || frame.phase === Phase.Shootout) { say('Seulement pendant un match'); return; }
-    if (frame.bomb) { if (frame.bomb.t > BOMB.fall) say('La suivante dans un instant'); return; }
-    if (!session.dropBomb(0)) say('Attendez la reprise du jeu');
   }
 
   quit(): void { this.ctx.onQuit(); }

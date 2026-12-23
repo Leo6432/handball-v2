@@ -18,7 +18,6 @@ import { updateActions } from './actions';
 import { think } from './ai/brain';
 import { createPlan } from './ai/plan';
 import { createPath, stepBall } from './ball';
-import { dropBomb, updateBomb } from './bomb';
 import { bribe } from './bribe';
 import { cannonHeat, fireCannon, updateCannon } from './cannon';
 import { updateDuels } from './duel';
@@ -68,7 +67,6 @@ export class Match implements IMatch {
     if (w.ball.owner < 0) stepBall(w, DT, touchBodies);
     updateDuels(w, DT);
     if (w.shells.length) updateCannon(w, DT);
-    if (w.bomb) updateBomb(w, DT);
     judge(w);
     updateReferees(w, DT);
     updateStats(w);
@@ -99,7 +97,6 @@ export class Match implements IMatch {
 
   fireCannon(index: number): boolean { return fireCannon(this.world, index); }
 
-  dropBomb(index: number): boolean { return dropBomb(this.world, index); }
   payReferee(index: number): boolean { return bribe(this.world, index); }
 
   setControllers(controllers: Controller[]): void {
@@ -130,7 +127,7 @@ function createWorld(config: MatchConfig): World {
     referees: [createReferee(-1), createReferee(1)],
     pilots: [], plans: [createPlan(), createPlan()], events: [], counted: 0,
     stats: createStats(teams.map((t) => ({ side: t.side, pids: t.members.map((m) => m.pid) }))),
-    result: null, series: null, shells: [], bomb: null, frame: createFrame(),
+    result: null, series: null, shells: [], frame: createFrame(),
   };
   setPilots(w, config.controllers);
   setLevels(w);
@@ -209,7 +206,6 @@ function exportFrame(w: World): void {
   for (let i = 0; i < n; i++) { f.controlled[i] = w.pilots[i].slot; f.charge[i] = w.pilots[i].charge; f.aim[i] = w.pilots[i].aim; }
   if (f.cannons.length || w.pilots.some((p) => p.cannon)) f.cannons = w.pilots.filter((p) => p.cannon && p.slot >= 0).map((p) => ({ slot: p.slot, heat: cannonHeat(w, p), foe: p.foe }));
   if (f.shells.length || w.shells.length) f.shells = w.shells.map(({ id, x, y, z }) => ({ id, x, y, z }));
-  f.bomb = w.bomb ? { x: w.bomb.x, z: w.bomb.z, t: w.bomb.t } : null;
   const r = w.restart;
   if (!r) f.spot = null;
   else if (!f.spot) f.spot = { x: r.x, z: r.z };

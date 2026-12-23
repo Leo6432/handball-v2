@@ -14,7 +14,7 @@ const LEAST = 4;
 
 export function bribe(w: World, index: number): boolean {
   const p = w.pilots[index], a = p && p.slot >= 0 ? w.athletes[p.slot] : null;
-  if (!a || w.bomb || w.series || w.config.mode !== 'match' || !PLAYED.includes(w.phase)) return false;
+  if (!a || w.series || w.config.mode !== 'match' || !PLAYED.includes(w.phase)) return false;
   const end = w.teams[a.side].dir, foes = w.athletes.filter((q) => q.side === other(a.side) && plays(q) && !isKeeper(q));
   emit(w, 'bribe', { side: a.side, pid: a.member.pid, value: p.controller.id, x: a.x, z: a.z });
   emit(w, 'whistle', { side: a.side, data: 'stop', x: a.x, z: a.z });

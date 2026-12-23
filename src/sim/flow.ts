@@ -6,7 +6,7 @@
  * satisfied `restart.ready` is true and the throw of the thrower puts the ball back into play.
  */
 import { Act, isPass, isShot } from '../shared/actions';
-import { BOMB, COURT, RULES } from '../shared/constants';
+import { COURT, RULES } from '../shared/constants';
 import { goalDistance, inGoalArea, other, pushOutOfArea, slotOf } from '../shared/court';
 import { clamp } from '../shared/math';
 import { Phase, Stance } from '../shared/types';
@@ -77,7 +77,7 @@ function tickClock(w: World): void {
   }
   if (c.seconds >= c.length) {
     c.seconds = c.length;
-    if (!falling(w)) endPeriod(w);
+    endPeriod(w);
   }
 }
 
@@ -524,22 +524,6 @@ function goalScored(w: World, end: number): void {
   setPhase(w, Phase.Goal);
 }
 
-/** Hidden bomb (bomb.ts): one point without a shot, whatever happens on the court; the others throw off. */
-export function bombPoint(w: World, side: Side, pid: string): void {
-  w.teams[side].score++;
-  if (w.shot?.shot?.outcome === 'flying') w.shot = null;
-  const info: GoalInfo = { zone: 'loin', act: Act.None, xg: 1, count: w.stats.players[pid].goals + 1, score: [w.teams[0].score, w.teams[1].score], bomb: true };
-  emit(w, 'goal', { side, pid, x: w.bomb!.x, y: 1, z: w.bomb!.z, data: info });
-  emit(w, 'whistle', { side, data: 'double' });
-  gesture(w, Act.RefGoal, w.teams[side].dir);
-  w.attack.side = -1;
-  award(w, 'throwOff', other(side), 0, 0);
-  setPhase(w, Phase.Goal);
-}
-
-/** the bomb is still in the air: neither the end of the period nor a time-out takes its point away */
-const falling = (w: World) => w.bomb !== null && w.bomb.t < BOMB.fall;
-
 /** The whole ball left the court. */
 function ballOut(w: World): void {
   const b = w.ball, s = w.signals, f = w.shot, last = b.touch >= 0 ? w.athletes[b.touch] : null;
@@ -640,7 +624,7 @@ function endSuspensions(w: World, side: Side): void {
 /** Given when the team has the ball and the play is stopped; the restart waits. */
 function takeTimeout(w: World): void {
   const r = w.restart;
-  if (!r || r.ready || w.series || falling(w) || w.phase === Phase.Goal || w.phase === Phase.SevenMetre) return;
+  if (!r || r.ready || w.series || w.phase === Phase.Goal || w.phase === Phase.SevenMetre) return;
   const t = w.teams[r.side];
   if (!t.timeoutWanted || t.timeoutsLeft === 0) return;
   t.timeoutWanted = false;

@@ -70,5 +70,3 @@ export const RULES = {
 /** Reference athlete used by the models and by the animation clips. */
 export const REF_HEIGHT = 1.9;
 
-/** hidden cartoon bomb (sim/bomb.ts): seconds of the fall, total life with its cloud, metres where people fall over, height of the drop */
-export const BOMB = { fall: 1.6, gone: 7.5, reach: 17, height: 15 } as const;

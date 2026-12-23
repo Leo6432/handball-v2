@@ -297,12 +297,6 @@ export class HostSession implements Session {
     return i >= 0 && !this.over && this.match.fireCannon?.(i) === true;
   }
 
-  /** hidden bomb of one of the people */
-  private bomb(controller: number): boolean {
-    const i = this.active.indexOf(controller);
-    return i >= 0 && !this.over && this.match.dropBomb?.(i) === true;
-  }
-
   private bribe(controller: number): boolean {
     const i = this.active.indexOf(controller);
     return i >= 0 && !this.over && this.match.payReferee?.(i) === true;
@@ -402,7 +396,6 @@ export class HostSession implements Session {
     if (order.o === 'fire') { this.fire(g.controller); return; } // as fast as he presses: the engine sets the pace
     if (now - g.orderAt < 80) return;
     g.orderAt = now;
-    if (order.o === 'bomb') { this.bomb(g.controller); return; }
     if (order.o === 'bribe') { this.bribe(g.controller); return; }
     this.obey(this.config.controllers[g.controller].side, order);
     if (order.o === 'skip') { g.skip = true; this.skip(now); }
@@ -475,7 +468,6 @@ export class HostSession implements Session {
   requestTimeout(side: Side): void { this.own(side, { o: 'timeout' }); }
   substitute(side: Side, outPid: string, inPid: string): void { this.own(side, { o: 'sub', out: outPid, in: inPid }); }
   fireCannon(): boolean { return !this.closed && this.o.you >= 0 && this.fire(this.o.you); }
-  dropBomb(): boolean { return !this.closed && this.o.you >= 0 && this.bomb(this.o.you); }
   payReferee(): boolean { return !this.closed && this.o.you >= 0 && this.bribe(this.o.you); }
   private own(side: Side, order: Order): void { if (this.o.you >= 0 && this.config.controllers[this.o.you].side === side && !this.closed) this.obey(side, order); }
 

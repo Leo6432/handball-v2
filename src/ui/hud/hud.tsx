@@ -71,7 +71,7 @@ function View({ model }: { model: HudModel }) {
     <FocusScope class="h-view" onPause={() => model.open('pause')}>
       {free && board && (training ? <TrainingBoard state={state} keeper={config.mode === 'trainingKeeper'} onSecret={() => model.fireCannon()} /> : <Scoreboard config={config} state={state} onSecret={() => model.fireCannon()} />)}
       {free && scene === 'play' && <Tools state={state} touch={touch.value} onPause={() => model.open('pause')} onTactic={() => model.changeTactic()} onTimeout={config.mode === 'match' ? () => model.askTimeout() : null} />}
-      {free && scene === 'play' && touch.value && state.cannon.value && <CannonButtons onFire={() => model.fireCannon()} onBomb={config.mode === 'match' ? () => model.dropBomb() : null} />}
+      {free && scene === 'play' && touch.value && state.cannon.value && <CannonButtons onFire={() => model.fireCannon()} />}
       {free && scene === 'play' && config.mode === 'match' && session.localControllers.length > 0 && <Money paid={model.paid.value} keys={!touch.value} onPay={() => model.payReferee()} />}
       {free && <div class="h-top"><Notice model={model} />{(board || scene === 'intro') && <Notes config={config} state={state} />}{(scene === 'play' || scene === 'intro') && <TurnAdvice model={model} />}</div>}
       {free && scene === 'play' && settings.value.hints && !touch.value && <HintLines state={state} many={session.localControllers.length > 1} />}

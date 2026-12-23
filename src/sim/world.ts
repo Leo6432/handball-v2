@@ -7,7 +7,6 @@
  * Units: metres, seconds, radians, kilograms. Axes: src/shared/constants.ts. `time` is real time, `clock` is the match
  * clock (30 minutes a half whatever the real duration).
  */
-import type { Bomb } from './bomb';
 import type { Shell } from './cannon';
 import type { Series } from './series';
 import type { Act } from '../shared/actions';
@@ -546,8 +545,6 @@ export interface KeeperMind {
 export interface World {
   /** foam balls of the hidden toy cannon */
   shells: Shell[];
-  /** hidden cartoon bomb (bomb.ts) */
-  bomb: Bomb | null;
   readonly config: MatchConfig;
   readonly rng: Rng;
   tick: number;

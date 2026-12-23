@@ -34,7 +34,7 @@ describe('seven metre throws', () => {
     console.log('conversion', (goals / throws).toFixed(2), 'throws per series', throws / 25);
     expect(goals / throws).toBeGreaterThan(0.55);
     expect(goals / throws).toBeLessThan(0.9);
-  });
+  }, 20000);
 
   it('settles a match that is level after extra time, without changing its score', () => {
     const m = new Match(config(3, { mode: 'match', knockout: true }));

@@ -28,11 +28,10 @@ export function Tools({ state, touch, onPause, onTactic, onTimeout }: { state: H
   );
 }
 
-/** on a touch screen as long as the hidden cannon is out: throws at the press, not at the release; the bomb is next to it */
-export const CannonButtons = ({ onFire, onBomb }: { onFire: () => void; onBomb: (() => void) | null }) => (
+/** on a touch screen as long as the hidden cannon is out: throws at the press, not at the release */
+export const CannonButtons = ({ onFire }: { onFire: () => void }) => (
   <div class="h-toys">
     <button type="button" class="h-cannon" tabIndex={-1} aria-label="Tirer au canon" data-sound="none" onPointerDown={onFire}>Canon</button>
-    {onBomb && <button type="button" class="h-cannon" tabIndex={-1} aria-label="Lâcher la bombe" data-sound="none" onPointerDown={onBomb}>Bombe</button>}
   </div>
 );
 

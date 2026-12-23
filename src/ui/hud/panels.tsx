@@ -110,7 +110,6 @@ function Pause({ model }: { model: HudModel }) {
           <Button kind="quiet" icon="leave" class="h-leave" navKey="leave" onPress={() => leave(true)}>Quitter</Button>
           {session.fireCannon && session.localControllers.length > 0 && <Button kind="secondary" navKey="cannon" onPress={() => { close(); model.fireCannon(); }}>Sortir le canon</Button>}
           {session.payReferee && match && session.localControllers.length > 0 && <Button kind="secondary" navKey="referee" onPress={() => { close(); model.payReferee(); }}>{`Payer l’arbitre (${euros(refereePrice(model.paid.value))})`}</Button>}
-          {session.dropBomb && match && session.localControllers.length > 0 && <Button kind="secondary" navKey="bomb" onPress={() => { close(); model.dropBomb(); }}>Lâcher la bombe</Button>}
           <Button kind="primary" icon="play" autofocus navKey="resume" onPress={close}>Reprendre</Button>
         </>} />
       {leaving && <Confirm title={match ? 'Quitter le match' : 'Quitter'} yes="Quitter" no="Continuer à jouer" onNo={() => leave(false)} onYes={() => model.quit()}

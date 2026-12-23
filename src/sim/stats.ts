@@ -49,7 +49,6 @@ function count(w: World, e: MatchEvent): void {
     case 'goal': {
       const g = e.data as GoalInfo;
       me.goals++; team.goals++; team.onTarget++; team.byZone[g.zone].goals++;
-      if (g.bomb) { me.shots++; team.shots++; team.byZone[g.zone].shots++; } // nobody has thrown: the count of the shots stays right
       if (g.zone === 'sept') { me.sevenGoals++; team.sevenGoals++; }
       if (g.zone === 'contre') team.fastBreakGoals++;
       if (g.assist) mark(s.players[g.assist], 'assists');
